@@ -1,0 +1,14 @@
+本地语音识别组件
+Sherpaw @sherpaw/asr 0.3.0, Copyright Makito, Apache-2.0
+https://github.com/sumimakito/sherpaw
+sherpa-onnx, k2-fsa, Apache-2.0
+https://github.com/k2-fsa/sherpa-onnx
+Chinese streaming Zipformer Small CTC int8 2025-04-01, Apache-2.0
+https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01
+Original model.int8.onnx and tokens.txt extracted from
+https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01.tar.bz2
+SHA256 b3b309f7ce4a737195fcc6963ea19b0653a7d3401580af5ae0d3e284cbb71f0b
+Apache License in LICENSE.
+ONNX Runtime copyright (c) Microsoft Corporation. MIT license in ONNX-LICENSE.txt.
+Optional download via npm run setup:voice uses the same ONNX model.
+Model SHA256 68c9c943840f7d9cf3e8a4970ba50f404feb5277f611fa82b7e72267786fa84a
