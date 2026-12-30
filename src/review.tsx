@@ -1,3 +1,5 @@
+import { Readback } from './tweet-tools'
+import { planBrief, planTask } from './tweet-plan'
 import { VoiceText } from './voice'
 import { rewrites } from './openings'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -61,7 +63,13 @@ export function Check({ db, save, say }: Props) {
     if (Math.abs(delta) > 0.5) window.scrollBy({ top: delta, behavior: 'instant' })
   }, [open])
   function reset(change?: Partial<State>) {
-    if (change) save(change, true)
+    if (change)
+      save(
+        change.review !== undefined && change.review !== review
+          ? { ...change, reviewPlan: undefined }
+          : change,
+        true,
+      )
     show(null)
     expand(null)
     keep([])
@@ -134,6 +142,20 @@ export function Check({ db, save, say }: Props) {
             </button>
             <CopyButton text={review} title="复制原文" />
           </div>
+          {db.reviewPlan ? (
+            <>
+              <Readback plan={db.reviewPlan} text={review} locate={locate} />
+              <small>改动体检原文后会解除对照，写作区的草稿和构思仍会保留。</small>
+            </>
+          ) : (
+            db.flow.plan &&
+            !db.flow.planPaused &&
+            review.trim() && (
+              <button className="link space" onClick={() => save({ reviewPlan: db.flow.plan })}>
+                对照当前草稿的推文设计
+              </button>
+            )
+          )}
         </section>
         <section className="diagnosis" ref={results} aria-label="分段体检">
           <h2>
@@ -253,12 +275,16 @@ export function Check({ db, save, say }: Props) {
           {report && (
             <AI
               title="Agent 分段深度诊断"
-              task="沿用本机的开头、中段、结尾划分。按这三个标题分别给建议卡，引用原句，结合目标检查语义、因果和读者理解。没有独立段落时说明，不强求补写。已保留的段落只提示风险。"
+              task={
+                '沿用本机的开头、中段、结尾划分。按这三个标题分别给建议卡，引用原句，结合目标检查语义、因果和读者理解。没有独立段落时说明，不强求补写。已保留的段落只提示风险。' +
+                (db.reviewPlan ? planTask : '')
+              }
               data={JSON.stringify(
                 {
                   帖型: format,
                   目的: purpose[aim],
                   原文: review,
+                  推文设计: db.reviewPlan ? planBrief(db.reviewPlan) : undefined,
                   分段: report.steps.map((step, i) => ({
                     段落: stages[i],
                     起点: step.first?.start,

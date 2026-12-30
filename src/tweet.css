@@ -1,0 +1,225 @@
+.tweet-entry.bridge {
+  margin: 0 0 16px;
+  padding: 12px 18px;
+}
+.tweet-heading.row {
+  margin: 6px 0 20px;
+  gap: 6px 18px;
+}
+.tweet-heading h1 {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .columns.tweet-columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(330px, 1fr);
+  }
+}
+.tweet-tools {
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin: 78px;
+}
+.tweet-tools h2 {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.tweet-tools .fields {
+  margin: 10px 0 14px;
+}
+.tweet-tools .fields label {
+  min-width: min(105px, 44%);
+}
+.tweet-tools select {
+  padding: 8px;
+  font-size: 14px;
+}
+.tweet-tools input[type='range']:not([hidden]) {
+  height: 40px;
+  margin: 5px 0 0;
+  accent-color: var(--green);
+  padding: 0;
+  cursor: pointer;
+  box-shadow: none;
+  background: none;
+}
+.tweet-tools input[type='range']:focus-visible {
+  outline: 2px solid var(--green);
+}
+.tweet-curve {
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-mint-card);
+  box-shadow: 0 0 0 1px var(--mint-border);
+}
+.tweet-curve small,
+.tweet-read small,
+.tweet-tools small {
+  color: var(--ink-secondary);
+}
+.tweet-plot {
+  position: relative;
+  margin: 7px 0;
+  color: var(--green);
+}
+.tweet-plot svg {
+  display: block;
+  width: 100%;
+  height: 88px;
+}
+.tweet-plot span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--on-primary);
+  font-weight: bold;
+  font-size: 12px;
+}
+.tweet-plot .payoff {
+  background: var(--fox);
+  outline: 4px solid var(--fox-border);
+}
+.tweet-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tweet-tabs button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  box-shadow: none;
+  padding: 6px 0;
+  color: var(--ink-secondary);
+}
+.tweet-tabs span {
+  font-size: 12px;
+}
+.tweet-tabs button[aria-pressed='true'] {
+  background: var(--bg-surface);
+  color: var(--green);
+  box-shadow:
+    0 0 0 1px var(--mint-border),
+    0 3px 7px #2027330d;
+}
+.tweet-tabs svg,
+.tweet-read strong svg {
+  width: 13px;
+  height: 13px;
+  color: var(--fox);
+  fill: currentColor;
+  margin-left: 3px;
+  vertical-align: -1px;
+}
+.tweet-hint,
+.tweet-read p,
+.tweet-source span {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.7;
+}
+.tweet-note,
+.tweet-source {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.tweet-source span {
+  display: block;
+  max-height: 135px;
+  overflow: auto;
+  padding: 8px 12px;
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  white-space: pre-wrap;
+}
+.tweet-note textarea {
+  margin: 5px 0;
+  min-height: 78px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.tweet-read {
+  margin-top: 20px;
+}
+.tweet-read > div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.tweet-read small {
+  display: inline-block;
+  margin-left: 10px;
+  font-weight: 400;
+}
+.tweet-read p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.tweet-read .tweet-intent {
+  color: var(--green);
+}
+.tweet-read button.tweet-line {
+  width: 100%;
+  margin: 6px 0 2px;
+  justify-content: flex-start;
+  text-align: left;
+  background: var(--bg-mint-card);
+  color: var(--green);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 10px;
+}
+.tweet-line span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tweet-tools details.tweet-sample {
+  margin: 8px 0 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  font-size: 13px;
+}
+.tweet-sample summary {
+  font-size: 13px;
+}
+.tweet-sample a,
+.tweet-sample b {
+  color: var(--green);
+}
+.tweet-read .tweet-focus {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-mint-card);
+  margin-bottom: 14px;
+}
+.tweet-jump.link {
+  display: none;
+}
+.tweet-columns textarea.draft {
+  min-height: 220px;
+}
+@media (max-width: 760px) {
+  .tweet-back {
+    transform: rotate(180deg);
+  }
+  .tweet-jump.link {
+    display: inline-flex;
+  }
+  .tweet-columns > section:last-child {
+    grid-row: 1;
+  }
+  .tweet-tools h2 small {
+    display: none;
+  }
+  .tweet-heading.row {
+    margin-bottom: 12px;
+  }
+}

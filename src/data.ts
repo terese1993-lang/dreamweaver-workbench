@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { commerceSchema } from './brief.ts'
+import { planSchema } from './tweet-plan.ts'
 
 import { columns, scriptModes, scriptQuestions } from './screenplay.ts'
 
@@ -178,6 +180,11 @@ const flow = z.object({
   scriptMode: z.enum(scriptModes).optional(),
   shot: z.array(s).length(columns.length).optional(),
   guide: num.max(2).optional(),
+  plan: planSchema.optional(),
+  planPaused: z.boolean().optional(),
+  freeFrom: z.enum(['ask', 'choose', 'draft']).optional(),
+  preview: z.boolean().optional(),
+  starter: s.trim().min(1).max(120).optional(),
   refs: z.array(uid),
   answers: z.array(uid),
   input: s,
@@ -190,6 +197,7 @@ const flow = z.object({
 })
 export const schema = z.object({
   version: z.literal(1),
+  commerce: commerceSchema.optional(),
   items: z.array(item),
   folderLayout: z.literal(2).optional(),
   folders: z
@@ -207,6 +215,7 @@ export const schema = z.object({
   flow,
   history: z.array(flow),
   review: s,
+  reviewPlan: planSchema.optional(),
   format: z.enum(formats),
   aim: z.enum(aims),
   reach: num.nullable(),
@@ -338,6 +347,7 @@ export function tags(i: Item) {
 export function questions(f: Flow) {
   if (f.start === scriptStart) return scriptQuestions[f.scriptMode ?? scriptModes[0]]
   const qs = starts[f.start]?.slice(2) ?? []
+  if (f.starter && f.start >= 0 && f.start < novelStart) qs[0] = f.starter
   if (f.topic) qs[0] = f.topic
   return f.start === novelStart ? qs : [...qs, audience]
 }

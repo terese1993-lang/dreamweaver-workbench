@@ -1,5 +1,8 @@
+import { useVisible } from './features'
 import { Shelf, Organize, FolderSelect } from './folders'
 import { item as itemSchema, validDate, folderOf, folders, destination, unfiled } from './data'
+import { TweetTools, Readback } from './tweet-tools'
+import { cue, makePlan } from './tweet-plan'
 import { context } from './agent'
 import { readPhoto, storePhotos, type Photo } from './photos'
 import { Gallery, useImages, Modal } from './photos-ui'
@@ -86,6 +89,8 @@ function Note({ i, location }: { i: Item; location?: string }) {
   )
 }
 export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
+  const show = useVisible()
+  const tweets = db.history.filter((h) => h.start < novelStart)
   const f = db.flow,
     patch = (o: Partial<Flow>) =>
       save({ flow: { ...f, ...o } }, !o.phase && !(Object.hasOwn(o, 'shot') && o.shot === undefined))
@@ -115,7 +120,7 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
   }, [quickFolder])
   const [scope, setScope] = useState<Item['level']>('仅自留')
   const uploads = useImages(
-    f.phase === 'home',
+    show('library') && f.phase === 'home',
     () => {
       const field = document.querySelector<HTMLTextAreaElement>('.paper textarea')
       field?.focus({ preventScroll: true })
@@ -149,11 +154,58 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
     }
   })
   const editor = useRef<HTMLTextAreaElement>(null)
+  const [beatIndex, setBeatIndex] = useState(0)
+  const tweet = !script && !novel
+  const free = tweet && f.phase === 'draft' && !!f.freeFrom
+  const preview = tweet && f.phase === 'draft' && f.preview && !!f.draft.trim()
+  const plan = tweet && !free && f.phase === 'draft' && !f.planPaused ? f.plan : undefined
+  const stepName = preview ? 'preview' : f.phase
+  useLayoutEffect(() => {
+    if (tweet) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [stepName, free, tweet, f.step])
+  function move(next: 'ask' | 'choose' | 'draft' | 'preview') {
+    if (next === 'preview') patch({ phase: 'draft', preview: true })
+    else patch({ phase: next, preview: false, freeFrom: undefined })
+  }
+  function toggleGuide() {
+    if (free) move(f.freeFrom!)
+    else if (f.phase !== 'home') patch({ phase: 'draft', freeFrom: f.phase, preview: false })
+  }
+  function reviewDraft() {
+    if (db.review && db.review !== f.draft && !confirm('替换体检台里的原文？')) return
+    if (save({ review: f.draft, reviewPlan: plan })) go(2)
+  }
+  const toCheck = show('check') && tweet && (
+    <button disabled={!f.draft.trim()} onClick={reviewDraft}>
+      写好了，去体检 <ArrowRight />
+    </button>
+  )
+  function design() {
+    if (f.phase === 'ask') {
+      answer(!f.input.trim(), true, true)
+    } else patch({ phase: 'draft', plan: f.plan ?? makePlan(), planPaused: false })
+    jumpToDesign()
+  }
+  function jumpToDesign() {
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('tweet-tools')
+      panel?.focus({ preventScroll: true })
+      panel?.scrollIntoView({ block: 'start' })
+    })
+  }
+  function locate(part?: { start: number; text: string }) {
+    const area = editor.current
+    area?.focus({ preventScroll: true })
+    if (part) area?.setSelectionRange(part.start, part.start + part.text.length)
+    area?.scrollIntoView({ block: 'center' })
+  }
   function home() {
+    setBeatIndex(0)
     if (!save({ history: [f, ...db.history], flow: empty() })) return
+    if (script || novel) go(7)
     window.scrollTo(0, 0)
   }
-  function answer(skip = false, finish = false) {
+  function answer(skip = false, finish = false, design = false) {
     const item: Item = {
       id: id(),
       date: day(),
@@ -175,13 +227,14 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
           input: '',
           tags: '',
           level: '仅自留',
-          step: last ? f.step : f.step + 1,
-          phase: last ? (script ? 'draft' : 'choose') : 'ask',
+          step: !last || (tweet && !skip && f.step < qs.length - 1) ? f.step + 1 : f.step,
+          phase: last ? (script || design ? 'draft' : 'choose') : 'ask',
+          ...(design ? { plan: f.plan ?? makePlan(), planPaused: false } : {}),
         },
       })
     )
       return
-    if (!skip) say('这条回答已收入灵感库')
+    if (!skip) say(show('library') ? '这条回答已收入灵感库' : '回答已保存')
   }
   function storePart() {
     const e = editor.current!,
@@ -219,45 +272,47 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
             <h1>
               今天，想写点什么<span>？</span>
             </h1>
-            <p>从一件小事聊起，一次只答一个问题。</p>
+            <p>先聊一件小事，选个角度写正文，最后预览并复制。</p>
             <div className="row">
               <button className="primary" onClick={() => start(0)}>
-                <PenLine /> X 推文
+                <PenLine /> 跟着问题写
               </button>
-              <button onClick={() => start(novelStart)}>
-                <BookOpen /> 小说
-              </button>
-              <button onClick={() => start(scriptStart)}>
-                <Clapperboard /> 剧本
-              </button>
+              <button onClick={() => start(0, [], '', 'free')}>跳过引导，直接写</button>
             </div>
           </div>
           <img src="./desk.svg" alt="趴在笔记本上写作的小狐狸" />
         </div>
-        {db.history.length > 0 && (
+        {tweets.length > 0 && (
           <details>
             <summary>
-              <History /> 接着上次写 · {db.history.length} 份记录
+              <History /> 接着上次写 · {tweets.length} 份记录
             </summary>
-            {db.history.map((h, k) => (
+            {tweets.map((h, k) => (
               <button key={k} onClick={() => save({ flow: h, history: db.history.filter((x) => x !== h) })}>
-                {starts[h.start][0]}
+                {h.plan && !h.planPaused ? '推文设计 · ' + h.plan.reward : starts[h.start][0]}
                 {h.start === scriptStart && ' · ' + (h.scriptMode ?? scriptModes[0])} ·{' '}
                 {clip(
-                  h.draft || h.input || h.shot?.join(' ') || material(h, db.items)[0]?.text || '刚开始',
+                  h.draft ||
+                    h.input ||
+                    h.plan?.beats.find((b) => b.note)?.note ||
+                    h.shot?.join(' ') ||
+                    material(h, db.items)[0]?.text ||
+                    '刚开始',
                   24,
                 )}
               </button>
             ))}
           </details>
         )}
-        <div className="workspace">
+        <div className="workspace" style={show('library') ? undefined : { gridTemplateColumns: '100%' }}>
           <div>
             <h2>
               X 推文 <small>选个起点</small>
-              <button className="link" onClick={() => go(2)}>
-                <ClipboardCheck /> 写好了，去体检
-              </button>
+              {show('check') && (
+                <button className="link" onClick={() => go(2)}>
+                  <ClipboardCheck /> 写好了，去体检
+                </button>
+              )}
             </h2>
             <div className="starts">
               {starts.slice(0, novelStart).map(([name, sub], k) => {
@@ -274,275 +329,412 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
                 )
               })}
             </div>
-          </div>
-          <div>
-            <h2>
-              灵感便签{' '}
-              <button className="link" onClick={() => go(1)}>
-                去灵感库 <ArrowRight />
-              </button>
-            </h2>
-            <div className="paper">
-              <div className="row">
-                <PenLine /> 随手记 <span className="spacer" />
-                <small>今天已收 {count} 条</small>
-              </div>
-              <VoiceText
-                aria-label="随手记"
-                value={db.quick}
-                onText={(text) => save({ quick: text }, true)}
-                placeholder="刚刚想吐槽的事，评论里没说完的话，都可以先放这儿…"
-              />
-              {uploads.input}
-              {uploads.preview}
-              <FolderSelect
-                db={db}
-                value={quickFolder}
-                set={setQuickFolder}
-                label="便签文件夹"
-                empty="根据类型自动归档"
-              />
-              <div className="row">
-                <select
-                  aria-label="便签类型"
-                  value={quick}
-                  onChange={(e) => save({ quickKind: e.target.value as Item['kind'] })}
-                >
-                  {types.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="便签公开范围"
-                  value={scope}
-                  onChange={(e) => setScope(e.target.value as Item['level'])}
-                >
-                  {['仅自留', '需匿名', '可公开'].map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-              <button disabled={uploads.busy || (!db.quick.trim() && !uploads.has)} onClick={storeQuick}>
-                <Plus />
-                收入灵感库
-              </button>
-            </div>
-            <button className="bridge" onClick={() => go(1)}>
-              <Network />
+            <button className="bridge tweet-entry" onClick={() => start(0, [], '', true)}>
+              <Clapperboard />
               <div>
-                看看灵感之间的联系<small>把不同日子的碎片串起来</small>
+                推文设计<small>安排情绪、爽点和三段钩子</small>
               </div>
               <ArrowRight />
             </button>
           </div>
+          {show('library') && (
+            <div>
+              <h2>
+                灵感便签{' '}
+                <button className="link" onClick={() => go(1)}>
+                  去灵感库 <ArrowRight />
+                </button>
+              </h2>
+              <div className="paper">
+                <div className="row">
+                  <PenLine /> 随手记 <span className="spacer" />
+                  <small>今天已收 {count} 条</small>
+                </div>
+                <VoiceText
+                  aria-label="随手记"
+                  value={db.quick}
+                  onText={(text) => save({ quick: text }, true)}
+                  placeholder="刚刚想吐槽的事，评论里没说完的话，都可以先放这儿…"
+                />
+                {uploads.input}
+                {uploads.preview}
+                <FolderSelect
+                  db={db}
+                  value={quickFolder}
+                  set={setQuickFolder}
+                  label="便签文件夹"
+                  empty="根据类型自动归档"
+                />
+                <div className="row">
+                  <select
+                    aria-label="便签类型"
+                    value={quick}
+                    onChange={(e) => save({ quickKind: e.target.value as Item['kind'] })}
+                  >
+                    {types.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="便签公开范围"
+                    value={scope}
+                    onChange={(e) => setScope(e.target.value as Item['level'])}
+                  >
+                    {['仅自留', '需匿名', '可公开'].map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <button disabled={uploads.busy || (!db.quick.trim() && !uploads.has)} onClick={storeQuick}>
+                  <Plus />
+                  收入灵感库
+                </button>
+              </div>
+              <button className="bridge" onClick={() => go(1)}>
+                <Network />
+                <div>
+                  看看灵感之间的联系<small>把不同日子的碎片串起来</small>
+                </div>
+                <ArrowRight />
+              </button>
+            </div>
+          )}
         </div>
       </>
     )
   return (
     <>
-      <button className="link" onClick={home}>
-        <ArrowLeft /> 保存进度，换个起点
-      </button>
-      <h1>{starts[f.start][0]}</h1>
-      <div className="columns">
-        <section>
-          {script &&
-            (f.phase === 'draft' || f.step === 0 ? (
-              <ScriptPicker f={f} patch={patch} />
-            ) : (
-              <h3>{f.scriptMode ?? scriptModes[0]}</h3>
-            ))}
-          {f.phase === 'ask' ? (
-            <>
-              <div className="quiz-meta">
-                <span className="quiz-badge">
-                  第 {f.step + 1} / {qs.length} 题
-                </span>
-                <small>回答后自动收入灵感库</small>
-              </div>
-              <progress max={qs.length} value={f.step + 1} />
-              <h2>{q}</h2>
-              {q === audience && (
-                <div className="row">
-                  {['刚入行的朋友', '一直在看的老读者', '跟我有同样困扰的人'].map((x) => (
-                    <button key={x} onClick={() => patch({ input: x })}>
-                      {x}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <VoiceText
-                key={q}
-                aria-label="我的回答"
-                placeholder="直接打字，或者按下面的按钮说给我听…"
-                value={f.input}
-                onText={(text) => patch({ input: text })}
-              />
-              <Fields v={f} set={patch} />
-              <p className="muted">自留和需匿名的原话只作本地参考。可以在灵感库另存匿名版，再标成可公开。</p>
-              <div className="row">
-                <button className="primary" disabled={!f.input.trim()} onClick={() => answer()}>
-                  {f.step === qs.length - 1 ? (script ? '收好，去写剧本' : '收好，选个角度') : '收好，下一题'}
-                  <ArrowRight />
-                </button>
-                <button
-                  onClick={() => {
-                    if (!f.input.trim() || confirm('跳过后不保存输入框里的文字，继续？')) answer(true)
-                  }}
-                >
-                  跳过
-                </button>
-                {script && f.step < qs.length - 1 && (
-                  <button className="link" onClick={() => answer(!f.input.trim(), true)}>
-                    {f.input.trim() ? '收好，直接去草稿' : '直接去草稿'}
-                  </button>
-                )}
-              </div>
-            </>
-          ) : f.phase === 'choose' ? (
-            <>
-              <h2>你想从哪儿写起？</h2>
-              {who && !novel && <p>写给 {who.text}</p>}
-              <p className="muted">选一个问题想想，或者直接写下第一句。问题和素材都不会自动填进正文。</p>
-              {guides.map(([label, question], i) => (
-                <button key={label} className="choice" onClick={() => patch({ phase: 'draft', guide: i })}>
-                  <small>{label}</small>
-                  {question}
-                </button>
-              ))}
-              <VoiceText
-                aria-label="自写开头"
-                placeholder="我想这样开头…"
-                value={f.draft}
-                onText={(draft) => patch({ draft })}
-              />
-              <button onClick={() => patch({ phase: 'draft' })}>
-                {f.draft.trim() ? '接着自己写' : '打开空白草稿'}
-              </button>
-            </>
-          ) : (
-            <>
-              {script ? (
-                <p className="muted">可以直接写，也可以粘贴原稿。下方有当前任务的模板和写法。</p>
-              ) : (
-                <div className="row">
-                  <strong>{guide[f.draft.trim() ? 2 : 1]}</strong>
-                  <button
-                    className="link"
-                    onClick={() => patch({ guide: ((f.guide ?? 0) + 1) % guides.length })}
-                  >
-                    换个问题
-                  </button>
-                </div>
-              )}
-              <VoiceText
-                aria-label={script ? '剧本草稿' : novel ? '小说草稿' : '试写草稿'}
-                placeholder={script ? '在这里写剧本，或贴入这次使用的原稿…' : '写下你自己的话…'}
-                ref={editor}
-                className="draft"
-                value={f.draft}
-                onText={(text) => patch({ draft: text })}
-              />
-              <div className="row">
-                <button onClick={storePart}>把选中片段移到灵感库</button>
-                <CopyButton text={f.draft} />
-                {!script && (
-                  <button
-                    onClick={() => {
-                      save({
-                        history: [f, ...db.history],
-                        flow: { ...f, phase: 'choose', draft: '', guide: undefined },
-                      })
-                    }}
-                  >
-                    另试一个开头
-                  </button>
-                )}
-                {!script && !novel && (
-                  <button
-                    className="primary"
-                    disabled={!f.draft.trim()}
-                    onClick={() => {
-                      if (db.review && db.review !== f.draft && !confirm('替换体检台里的原文？')) return
-                      if (save({ review: f.draft })) go(2)
-                    }}
-                  >
-                    写好了，去体检 <ArrowRight />
-                  </button>
-                )}
-              </div>
-              {script && <ScriptTools key={f.scriptMode} f={f} items={all} patch={patch} />}
-            </>
-          )}
-          {!script && (
-            <AI
-              title="请 Agent 追问下一题"
-              task={
-                '根据' +
-                (novel ? '小说中人物眼下的动作、动机和对方的回应' : '推文中的具体经历、证据和个人判断') +
-                '，紧接最新内容只追问一个问题，帮助作者自己继续写。严禁给出示例句。'
-              }
-              items={visible}
-              data={
-                f.draft.trim() || input.trim() || visible.length
-                  ? JSON.stringify(
-                      {
-                        稿型: novel ? '小说' : 'X 推文',
-                        当前草稿: f.draft,
-                        当前回答: input || undefined,
-                        当前问题: input ? q : undefined,
-                        素材: context(visible),
-                      },
-                      null,
-                      2,
-                    )
-                  : ''
-              }
-              emptyHint="写下草稿或带入可公开的素材。自留、需匿名和受众回答不带入。"
-            />
-          )}
-        </section>
-        <section>
-          <h3>这次用到的灵感</h3>
-          {!all.length && <p className="muted">答过的原话会留在这里，暂时用不上的也可以以后再看。</p>}
-          {all.map((i) => (
-            <div className="fragment" key={i.id}>
-              <Note i={i} />
-            </div>
-          ))}
-          {db.items.some((i) => i.images?.length && !f.answers.includes(i.id)) && (
-            <details>
-              <summary>
-                <Image /> 勾选带图灵感
-              </summary>
-              {db.items
-                .filter((i) => i.images?.length && !f.answers.includes(i.id))
-                .map((i) => (
-                  <label key={i.id} className="inline">
-                    <input
-                      type="checkbox"
-                      checked={f.refs.includes(i.id)}
-                      onChange={(e) =>
-                        patch({
-                          refs: e.target.checked ? [...f.refs, i.id] : f.refs.filter((x) => x !== i.id),
-                        })
-                      }
-                    />
-                    {i.date} · {clip(i.text, 20)} · {i.images!.length} 张 · {i.level}
-                  </label>
-                ))}
-            </details>
-          )}
-          <button className="link" onClick={() => go(1)}>
-            打开灵感库 <ArrowRight />
-          </button>
-          {script && <ScriptExample />}
-        </section>
+      <div className="row">
+        <button className="link" onClick={home}>
+          <ArrowLeft /> 保存进度，换个起点
+        </button>
+        {tweet && !preview && (
+          <>
+            <span className="spacer" />
+            <button className="link" onClick={toggleGuide}>
+              {free ? '回到引导' : f.phase === 'draft' ? '自由写作' : '跳过引导，直接写'}
+            </button>
+          </>
+        )}
       </div>
+      <div className={tweet ? 'row tweet-heading' : undefined}>
+        <h1>
+          {preview
+            ? '推文预览'
+            : free
+              ? '自由写作'
+              : tweet && f.phase !== 'ask'
+                ? 'X 推文'
+                : starts[f.start][0]}
+        </h1>
+        {tweet && !free && !preview && (
+          <button className="link" onClick={plan ? () => patch({ planPaused: true }) : design}>
+            <Clapperboard />
+            {plan
+              ? '暂停推文设计'
+              : f.phase === 'ask' && f.input.trim()
+                ? '收好回答，去设计推文'
+                : f.plan
+                  ? '继续推文设计'
+                  : '设计推文 · 情绪、爽点与钩子'}
+          </button>
+        )}
+      </div>
+      {tweet && !free && (
+        <nav className="tweet-steps" aria-label="写推文">
+          {(
+            [
+              ['ask', '找素材'],
+              ['choose', '选角度'],
+              ['draft', '写正文'],
+              ['preview', '预览'],
+            ] as const
+          ).map(([key, name], i) => (
+            <button
+              key={key}
+              aria-current={key === stepName ? 'step' : undefined}
+              disabled={key === 'preview' && !f.draft.trim()}
+              onClick={() => move(key)}
+            >
+              <span>{i + 1}</span>
+              {name}
+            </button>
+          ))}
+        </nav>
+      )}
+      {preview ? (
+        <section className="tweet-final">
+          <small>正文 · {Array.from(f.draft).length} 个字符</small>
+          <p className="raw">{f.draft}</p>
+          <p className="muted">核对一下人名、数字和引用。复制时只取正文。</p>
+          <div className="row">
+            <button onClick={() => patch({ preview: false })}>
+              <ArrowLeft />
+              返回修改
+            </button>
+            <CopyButton text={f.draft} title="复制推文" primary />
+            {toCheck}
+          </div>
+        </section>
+      ) : (
+        <div className={free ? 'columns free-write' : plan ? 'columns tweet-columns' : 'columns'}>
+          <section>
+            {script &&
+              (f.phase === 'draft' || f.step === 0 ? (
+                <ScriptPicker f={f} patch={patch} />
+              ) : (
+                <h3>{f.scriptMode ?? scriptModes[0]}</h3>
+              ))}
+            {f.phase === 'ask' ? (
+              <>
+                <div className="quiz-meta">
+                  <span className="quiz-badge">
+                    第 {f.step + 1} / {qs.length} 题
+                  </span>
+                  <small>{show('library') ? '回答后自动收入灵感库' : '回答后自动保存'}</small>
+                </div>
+                {!tweet && <progress max={qs.length} value={f.step + 1} />}
+                <h2>{q}</h2>
+                {q === audience && (
+                  <div className="row">
+                    {['刚入行的朋友', '一直在看的老读者', '跟我有同样困扰的人'].map((x) => (
+                      <button key={x} onClick={() => patch({ input: x })}>
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <VoiceText
+                  key={q}
+                  aria-label="我的回答"
+                  placeholder={show('voice') ? '直接打字，或者按下面的按钮说给我听…' : '写下你想到的那句话…'}
+                  value={f.input}
+                  onText={(text) => patch({ input: text })}
+                />
+                <Fields v={f} set={patch} privacyOnly={tweet && !show('library')} />
+                <p className="muted">
+                  自留和需匿名的原话只作本地参考。{tweet && '随时可以点上方步骤，回来继续答。'}
+                </p>
+                <div className="row">
+                  <button className="primary" disabled={!f.input.trim()} onClick={() => answer()}>
+                    {f.step === qs.length - 1
+                      ? script
+                        ? '收好，去写剧本'
+                        : '收好，选个角度'
+                      : '收好，下一题'}
+                    <ArrowRight />
+                  </button>
+                  {tweet && f.step < qs.length - 1 && f.input.trim() && (
+                    <button onClick={() => answer(false, true)}>收好，选个角度</button>
+                  )}
+                  {(!tweet || !f.input.trim()) && (
+                    <button
+                      onClick={() => {
+                        if (!f.input.trim() || confirm('跳过后不保存输入框里的文字，继续？')) answer(true)
+                      }}
+                    >
+                      跳过
+                    </button>
+                  )}
+                  {script && f.step < qs.length - 1 && (
+                    <button className="link" onClick={() => answer(!f.input.trim(), true)}>
+                      {f.input.trim() ? '收好，直接去草稿' : '直接去草稿'}
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : f.phase === 'choose' ? (
+              <>
+                <h2>你想从哪儿写起？</h2>
+                {who && !novel && <p>写给 {who.text}</p>}
+                <p className="muted">选一个问题想想，或者直接写下第一句。问题和素材都不会自动填进正文。</p>
+                {guides.map(([label, question], i) => (
+                  <button key={label} className="choice" onClick={() => patch({ phase: 'draft', guide: i })}>
+                    <small>{label}</small>
+                    {question}
+                  </button>
+                ))}
+                <VoiceText
+                  aria-label="自写开头"
+                  placeholder="我想这样开头…"
+                  value={f.draft}
+                  onText={(draft) => patch({ draft })}
+                />
+                <button className={tweet ? 'primary' : undefined} onClick={() => patch({ phase: 'draft' })}>
+                  {f.draft.trim() ? '接着自己写' : '打开空白草稿'}
+                </button>
+              </>
+            ) : (
+              <>
+                {free ? null : script ? (
+                  <p className="muted">可以直接写，也可以粘贴原稿。下方有当前任务的模板和写法。</p>
+                ) : (
+                  <div className="row">
+                    <strong>{plan ? cue(plan, beatIndex) : guide[f.draft.trim() ? 2 : 1]}</strong>
+                    <button
+                      className="link"
+                      onClick={() =>
+                        plan
+                          ? setBeatIndex((beatIndex + 1) % 3)
+                          : patch({ guide: ((f.guide ?? 0) + 1) % guides.length })
+                      }
+                    >
+                      {plan ? '换一段' : '换个问题'}
+                    </button>
+                  </div>
+                )}
+                {plan && (
+                  <button className="link tweet-jump" onClick={jumpToDesign}>
+                    回到推文设计
+                  </button>
+                )}
+                <VoiceText
+                  aria-label={script ? '剧本草稿' : novel ? '小说草稿' : '试写草稿'}
+                  placeholder={script ? '在这里写剧本，或贴入这次使用的原稿…' : '写下你自己的话…'}
+                  ref={editor}
+                  className="draft"
+                  value={f.draft}
+                  onText={(text) => patch({ draft: text })}
+                />
+                <div className="row">
+                  {tweet && (
+                    <button className="primary" disabled={!f.draft.trim()} onClick={() => move('preview')}>
+                      预览推文 <ArrowRight />
+                    </button>
+                  )}
+                  <CopyButton text={f.draft} />
+                  {toCheck}
+                </div>
+                {!free && (
+                  <div className="row draft-options">
+                    {show('library') && <button onClick={storePart}>把选中片段移到灵感库</button>}
+                    {!script && (
+                      <button
+                        onClick={() => {
+                          save({
+                            history: [f, ...db.history],
+                            flow: { ...f, phase: 'choose', draft: '', guide: undefined },
+                          })
+                        }}
+                      >
+                        另试一个开头
+                      </button>
+                    )}
+                  </div>
+                )}
+                {plan && <Readback plan={plan} text={f.draft} locate={locate} />}
+                {script && <ScriptTools key={f.scriptMode} f={f} items={all} patch={patch} />}
+              </>
+            )}
+            {!script && !free && (
+              <AI
+                title="请 Agent 追问下一题"
+                task={
+                  '根据' +
+                  (novel ? '小说中人物眼下的动作、动机和对方的回应' : '推文中的具体经历、证据和个人判断') +
+                  '，紧接最新内容只追问一个问题，帮助作者自己继续写。严禁给出示例句。'
+                }
+                items={visible}
+                data={
+                  f.draft.trim() || input.trim() || visible.length
+                    ? JSON.stringify(
+                        {
+                          稿型: novel ? '小说' : 'X 推文',
+                          当前草稿: f.draft,
+                          当前回答: input || undefined,
+                          当前问题: input ? q : undefined,
+                          素材: context(visible),
+                        },
+                        null,
+                        2,
+                      )
+                    : ''
+                }
+                emptyHint="写下草稿或带入可公开的素材。自留、需匿名和受众回答不带入。"
+              />
+            )}
+          </section>
+          {!free && (
+            <section>
+              {plan && (
+                <TweetTools
+                  index={beatIndex}
+                  focus={setBeatIndex}
+                  plan={plan}
+                  change={(plan) => patch({ plan })}
+                  draft={f.draft}
+                  items={all}
+                  back={() => locate()}
+                />
+              )}
+              <h3>这次用到的灵感</h3>
+              {tweet && f.input.trim() && f.phase !== 'ask' && (
+                <button className="link" onClick={() => move('ask')}>
+                  第 {f.step + 1} 题还没答完，继续填写
+                </button>
+              )}
+              {!all.length && (
+                <p className="muted">
+                  {tweet
+                    ? '答过的原话会留在这里。选角度、写正文时，你可以把标为「可公开」的素材逐条加进正文。'
+                    : '答过的原话会留在这里，暂时用不上的也可以以后再看。'}
+                </p>
+              )}
+              {all.map((i) => (
+                <div className="fragment" key={i.id}>
+                  <Note i={i} />
+                  {tweet && f.phase !== 'ask' && i.level === '可公开' && i.role === '素材' && (
+                    <button
+                      className="link"
+                      disabled={f.draft === i.text || f.draft.endsWith('\n' + i.text)}
+                      onClick={() => {
+                        patch({ phase: 'draft', draft: f.draft ? f.draft + '\n' + i.text : i.text })
+                        requestAnimationFrame(() => locate())
+                      }}
+                    >
+                      把这句加到正文末尾
+                    </button>
+                  )}
+                </div>
+              ))}
+              {show('library') && db.items.some((i) => i.images?.length && !f.answers.includes(i.id)) && (
+                <details>
+                  <summary>
+                    <Image /> 勾选带图灵感
+                  </summary>
+                  {db.items
+                    .filter((i) => i.images?.length && !f.answers.includes(i.id))
+                    .map((i) => (
+                      <label key={i.id} className="inline">
+                        <input
+                          type="checkbox"
+                          checked={f.refs.includes(i.id)}
+                          onChange={(e) =>
+                            patch({
+                              refs: e.target.checked ? [...f.refs, i.id] : f.refs.filter((x) => x !== i.id),
+                            })
+                          }
+                        />
+                        {i.date} · {clip(i.text, 20)} · {i.images!.length} 张 · {i.level}
+                      </label>
+                    ))}
+                </details>
+              )}
+              {show('library') && (
+                <button className="link" onClick={() => go(1)}>
+                  打开灵感库 <ArrowRight />
+                </button>
+              )}
+              {script && <ScriptExample />}
+            </section>
+          )}
+        </div>
+      )}
     </>
   )
 }
 export function Library({ guard, db, updateItems, start, say }: Props) {
+  const show = useVisible()
   const [folder, openFolder] = useState('')
   const [bulk, organize] = useState(false)
   function blank() {
@@ -1003,7 +1195,7 @@ export function Library({ guard, db, updateItems, start, say }: Props) {
                   <button disabled={!!edit} onClick={() => change(blank())}>
                     在此记录
                   </button>
-                  {!folder && (
+                  {show('tweet') && !folder && (
                     <button onClick={() => start(0)}>
                       去答一道题 <ArrowRight />
                     </button>
@@ -1069,39 +1261,43 @@ export function Library({ guard, db, updateItems, start, say }: Props) {
                     另存匿名版
                   </button>
                 )}
-                <button
-                  className="link"
-                  onClick={() =>
-                    i.kind === '剧本'
-                      ? start(scriptStart, [i.id])
-                      : i.kind === '小说'
-                        ? start(novelStart, [i.id])
-                        : start(
-                            i.kind === '故事碎片' ? 4 : 3,
-                            [i.id],
-                            i.kind === '评论与交流' ? '当时你在回谁的什么问题？' : '当时还发生了什么？',
-                          )
-                  }
-                >
-                  {i.kind === '评论与交流'
-                    ? '评论转原创'
-                    : i.kind === '剧本' || i.kind === '小说'
-                      ? '带入' + i.kind
-                      : '带入写作'}{' '}
-                  <ArrowRight />
-                </button>
-              </div>
-              <details>
-                <summary>展开六个后续选题</summary>
-                {stages.map((s, k) => (
-                  <button key={s} className="choice" onClick={() => start(3, [i.id], prompts[k])}>
-                    <small>
-                      {s} · {clip(i.text, 16)}
-                    </small>
-                    {prompts[k]}
+                {show(i.kind === '剧本' ? 'script' : i.kind === '小说' ? 'novel' : 'tweet') && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      i.kind === '剧本'
+                        ? start(scriptStart, [i.id])
+                        : i.kind === '小说'
+                          ? start(novelStart, [i.id])
+                          : start(
+                              i.kind === '故事碎片' ? 4 : 3,
+                              [i.id],
+                              i.kind === '评论与交流' ? '当时你在回谁的什么问题？' : '当时还发生了什么？',
+                            )
+                    }
+                  >
+                    {i.kind === '评论与交流'
+                      ? '评论转原创'
+                      : i.kind === '剧本' || i.kind === '小说'
+                        ? '带入' + i.kind
+                        : '带入写作'}{' '}
+                    <ArrowRight />
                   </button>
-                ))}
-              </details>
+                )}
+              </div>
+              {show('tweet') && (
+                <details>
+                  <summary>展开六个后续选题</summary>
+                  {stages.map((s, k) => (
+                    <button key={s} className="choice" onClick={() => start(3, [i.id], prompts[k])}>
+                      <small>
+                        {s} · {clip(i.text, 16)}
+                      </small>
+                      {prompts[k]}
+                    </button>
+                  ))}
+                </details>
+              )}
             </section>
           ))}
           {list.length > limit && <button onClick={() => more(limit + 12)}>再看 12 条</button>}
@@ -1137,7 +1333,7 @@ export function Library({ guard, db, updateItems, start, say }: Props) {
               </div>
             ))}
             {!chosen.length && combos[0] && <em>{combos[0].reason}</em>}
-            {group.length > 0 && (
+            {show('tweet') && group.length > 0 && (
               <button
                 className="primary full"
                 onClick={() =>
@@ -1151,31 +1347,35 @@ export function Library({ guard, db, updateItems, start, say }: Props) {
                 带入写作 · {group.length} 条 <ArrowRight />
               </button>
             )}
-            {group.length > 0 && (
+            {(show('novel') || show('script')) && group.length > 0 && (
               <div className="row space">
-                <button
-                  onClick={() =>
-                    start(
-                      novelStart,
-                      group.map((i) => i.id),
-                    )
-                  }
-                >
-                  <BookOpen /> 写小说
-                </button>
-                <button
-                  onClick={() =>
-                    start(
-                      scriptStart,
-                      group.map((i) => i.id),
-                    )
-                  }
-                >
-                  <Clapperboard /> 写剧本
-                </button>
+                {show('novel') && (
+                  <button
+                    onClick={() =>
+                      start(
+                        novelStart,
+                        group.map((i) => i.id),
+                      )
+                    }
+                  >
+                    <BookOpen /> 写小说
+                  </button>
+                )}
+                {show('script') && (
+                  <button
+                    onClick={() =>
+                      start(
+                        scriptStart,
+                        group.map((i) => i.id),
+                      )
+                    }
+                  >
+                    <Clapperboard /> 写剧本
+                  </button>
+                )}
               </div>
             )}
-            {group.length > 1 && (
+            {show('tweet') && group.length > 1 && (
               <>
                 <h3 className="space">这组可以怎么写？</h3>
                 {ideas(group).map((t, k) => (

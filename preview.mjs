@@ -5,6 +5,8 @@ import { execFile } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 const mime = {
   '.html': 'text/html; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',
   '.onnx': 'application/octet-stream',
@@ -17,7 +19,7 @@ export function server() {
     const path = req.url.split('?')[0].replace(/^\/$/, '/index.html')
     try {
       if (
-        !/^\/(index\.html|THIRD_PARTY_NOTICES\.txt|desk\.svg|fox\.svg|assets\/(?:recognize\.worker-)?[a-zA-Z0-9_-]+\.(css|js|wasm)|voice\/(model\.int8\.onnx|capture\.js|tokens\.txt|NOTICE\.txt|LICENSE|ONNX-LICENSE\.txt))$/.test(
+        !/^\/(index\.html|guide\.json|THIRD_PARTY_NOTICES\.txt|desk\.svg|fox\.svg|assets\/(?:recognize\.worker-)?[a-zA-Z0-9_.-]+\.(css|js|mjs|wasm)|voice\/(model\.int8\.onnx|capture\.js|tokens\.txt|NOTICE\.txt|LICENSE|ONNX-LICENSE\.txt))$/.test(
           path,
         )
       )

@@ -1,3 +1,4 @@
+import { useVisible } from './features'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Mic, AudioLines, Square, Undo2, X, WandSparkles } from 'lucide-react'
 import { VoiceSession } from './microphone'
@@ -14,7 +15,17 @@ type Take = { before: string; at: number; raw: string; tidy: string; clean: bool
 function inserted(t: Take) {
   return t.before.slice(0, t.at) + (t.clean ? t.tidy : t.raw) + t.before.slice(t.at)
 }
-export function VoiceText({ value, onText, ref, ...props }: Props) {
+export function VoiceText(props: Props) {
+  const visible = useVisible()
+  if (visible('voice')) return <WithVoice {...props} />
+  const { onText, ...field } = props
+  return (
+    <div className="voice-field">
+      <textarea {...field} onChange={(e) => onText(e.target.value)} />
+    </div>
+  )
+}
+function WithVoice({ value, onText, ref, ...props }: Props) {
   const fallback = useRef<HTMLTextAreaElement>(null),
     input = ref ?? fallback
   const box = useRef<HTMLDialogElement>(null),

@@ -31,6 +31,9 @@ try {
     await page.screenshot({ path: 'docs/images/' + name + '.png', animations: 'disabled' })
   }
   await page.goto(url)
+  await click('全部选择')
+  await click('进入工作台')
+  await click('X 推文')
   const quick = page.getByLabel('随手记', { exact: true })
   assert.equal(await quick.inputValue(), '')
   await shot('writing-light')

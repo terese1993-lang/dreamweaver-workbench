@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  BriefcaseBusiness,
+  LayoutGrid,
   Feather,
   NotebookTabs,
   ClipboardCheck,
@@ -19,16 +21,34 @@ import { Recovery, download, jsonFile } from './recovery'
 import { Modal } from './photos-ui'
 import type { Leave } from './common'
 import { validateState, fresh, validate, day, empty, key, type Item, type State } from './data'
-import { Write, Library } from './write'
-import { Check } from './review'
-import { Rhythm, Rules } from './track'
+import { makePlan } from './tweet-plan'
+const Write = lazy(() => import('./write').then((m) => ({ default: m.Write })))
+const Library = lazy(() => import('./write').then((m) => ({ default: m.Library })))
+const Check = lazy(() => import('./review').then((m) => ({ default: m.Check })))
+const Rhythm = lazy(() => import('./track').then((m) => ({ default: m.Rhythm })))
+const Rules = lazy(() => import('./track').then((m) => ({ default: m.Rules })))
 import { AgentProvider, AgentButton } from './agent-ui'
 import { backupBlob, parseBackup, removePhotos, resumeCleanup } from './photos'
 import './style.css'
 import './features.css'
 import './folders.css'
-const labels = ['开始创作', '普通人的灵感库', '发前体检', '节奏与复盘', '算法规则库', '数据备份']
-const icons = [Feather, NotebookTabs, ClipboardCheck, ChartNoAxesCombined, SlidersHorizontal, Database]
+import { Hub, Setup, hubPage, briefPage, area } from './hub'
+import { Features, forPage, readFeatures, preferenceKey, writerFeature, type Feature } from './features'
+const Commercial = lazy(() => import('./commercial').then((m) => ({ default: m.Commercial })))
+import './studio.css'
+import './selector.css'
+import './guide.css'
+import { readGuide, watchGuide } from './guide-update'
+const labels = ['开始创作', '普通人的灵感库', '发前体检', '节奏与复盘', '算法规则库', '数据备份', '商单制作']
+const icons = [
+  Feather,
+  NotebookTabs,
+  ClipboardCheck,
+  ChartNoAxesCombined,
+  SlidersHorizontal,
+  Database,
+  BriefcaseBusiness,
+]
 let locked = false
 let stored: string | null = null
 function load() {
@@ -50,12 +70,24 @@ function loadTheme(): 'light' | 'dark' {
   }
 }
 function App() {
+  const [chosen, choose] = useState(readFeatures)
+  const [configuring, configure] = useState(!chosen)
+  const visible = (k: Feature) => !!chosen?.includes(k)
   const [db, set] = useState(load),
     [page, nav] = useState(() => {
       try {
-        return sessionStorage.getItem('dwp.note.edit') ? 1 : 0
+        if (!chosen) return hubPage
+        if (visible('library') && sessionStorage.getItem('dwp.note.edit')) return 1
+        if (
+          (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'reload'
+        ) {
+          const last = sessionStorage.getItem('dwp.workspace')
+          if (last && /^[0-6]$/.test(last) && visible(forPage(Number(last), db.flow.start)))
+            return Number(last)
+        }
+        return hubPage
       } catch {
-        return 0
+        return hubPage
       }
     }),
     [msg, tell] = useState(''),
@@ -68,7 +100,7 @@ function App() {
     if (!menu) return
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('aside button'))
     const trigger = document.querySelector<HTMLButtonElement>('.mobile')
-    buttons[page]?.focus()
+    ;(buttons.find((b) => b.classList.contains('active')) ?? buttons[0])?.focus()
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -110,6 +142,9 @@ function App() {
   const editingField = useRef<keyof State | null>(null)
   useEffect(() => {
     editingField.current = null
+    try {
+      sessionStorage.setItem('dwp.workspace', String(page))
+    } catch {}
   }, [page])
   const guard = useRef<Leave | null>(null)
   const [leave, ask] = useState<(() => void) | null>(null)
@@ -124,6 +159,7 @@ function App() {
     action()
   }
   function go(i: number) {
+    if (i !== hubPage && !visible(forPage(i, db.flow.start))) return
     if (i === page) {
       toggle(false)
       return
@@ -151,7 +187,8 @@ function App() {
       stored = encoded
       if (editing)
         editingField.current =
-          (['quick', 'flow', 'review', 'posts'] as const).find((k) => k in change) ?? editingField.current
+          (['quick', 'flow', 'review', 'posts', 'commerce'] as const).find((k) => k in change) ??
+          editingField.current
       else editingField.current = null
       apply(next)
       fail(null)
@@ -225,7 +262,9 @@ function App() {
       window.removeEventListener('beforeunload', warn)
     }
   }, [failure, conflict])
-  function start(i: number, refs: string[] = [], topic = '') {
+  useEffect(watchGuide, [])
+  function start(i: number, refs: string[] = [], topic = '', design: boolean | 'free' = false) {
+    if (!visible(writerFeature(i))) return
     const kinds: Item['kind'][] = [
       '情绪触动',
       '情绪触动',
@@ -242,7 +281,19 @@ function App() {
       if (
         save(
           {
-            flow: { ...empty(), start: i, kind: kinds[i], refs, topic, phase: 'ask' },
+            flow: {
+              ...empty(),
+              start: i,
+              kind: kinds[i],
+              refs,
+              topic,
+              starter: !topic && i < 6 ? readGuide()?.first[i] : undefined,
+              ...(design === 'free'
+                ? { phase: 'draft', freeFrom: 'draft' }
+                : design
+                  ? { phase: 'draft', plan: makePlan() }
+                  : { phase: 'ask' }),
+            },
             history,
           },
           false,
@@ -261,6 +312,40 @@ function App() {
   function cleanup(before: State, after: State) {
     removePhotos(before, after).catch(() => say('索引已更新，旧图片清理失败，请检查存储权限'))
   }
+  function enter(kind: number, target?: State['flow']) {
+    if (!visible(writerFeature(kind))) return
+    if (!target && kind !== 0) return start(kind)
+    navigate(() => {
+      const state = latest.current
+      const history = state.flow.phase === 'home' ? state.history : [state.flow, ...state.history]
+      if (target && !history.includes(target)) return say('稿件已更新，请重新选择')
+      if (
+        target !== state.flow &&
+        (target || state.flow.phase !== 'home') &&
+        !save({ flow: target ?? empty(), history: history.filter((f) => f !== target) }, false, state)
+      )
+        return
+      nav(0)
+      window.scrollTo(0, 0)
+    })
+  }
+  const isHome = page === hubPage || configuring || !visible(forPage(page, db.flow.start))
+  function switchSetup(on: boolean) {
+    nav(hubPage)
+    configure(on)
+    window.scrollTo(0, 0)
+  }
+  function commitPreferences(ids: Feature[], quickTweet = false) {
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify(ids))
+    } catch {
+      say('当前浏览器无法保存偏好，本次选择仅在此页生效')
+    }
+    choose(ids)
+    switchSetup(false)
+    if (quickTweet && db.flow.phase === 'home' && !db.history.some((h) => h.start < 6)) nav(0)
+  }
+  const writing = area(db.flow) === 7 ? '剧本' : area(db.flow) === 6 ? '小说' : 'X 推文'
   const props = { db, save, start, say, go, guard, updateItems: save }
   const Page = [Write, Library, Check, Rhythm, Rules][page]
   const [working, wait] = useState(false)
@@ -291,7 +376,7 @@ function App() {
             count +
             ' 张图片、' +
             next.posts.length +
-            ' 条发布记录及草稿，将替换当前数据。请先导出备份。确认导入？',
+            ' 条发布记录、商单和草稿，将替换当前数据。请先导出备份。确认导入？',
         )
       )
         return
@@ -318,193 +403,232 @@ function App() {
   }
   if (locked) return <Recovery raw={stored} />
   return (
-    <AgentProvider say={say}>
-      <aside className={menu ? 'on' : ''}>
-        <div className="brand">
-          <img src="./fox.svg" />
-          <div>
-            织梦者<small>写作与灵感</small>
-          </div>
-        </div>
-        <small className="navLabel">写作空间</small>
-        {labels.map((name, i) => {
-          const Icon = icons[i]
-          return (
-            <button key={name} className={page === i ? 'active' : ''} onClick={() => go(i)}>
-              <Icon />
-              {name}
-              {i === 1 && <em>{db.items.length}</em>}
+    <Features.Provider value={chosen ?? []}>
+      <AgentProvider say={say}>
+        {!isHome && (
+          <aside className={menu ? 'on' : ''}>
+            <div className="brand">
+              <img src="./fox.svg" />
+              <div>
+                织梦者<small>创作工作台</small>
+              </div>
+            </div>
+            <small className="navLabel">当前工作台</small>
+            {(page === briefPage ? [briefPage, 2, 5] : labels.map((_, i) => i)).map((i) => {
+              if (!visible(forPage(i, db.flow.start))) return null
+              const name = labels[i]
+
+              if (i === briefPage && page !== briefPage && page !== 2) return null
+              if (page === 0 && writing !== 'X 推文' && i > 1 && i < 5) return null
+              const Icon = icons[i]
+              return (
+                <button key={name} className={page === i ? 'active' : ''} onClick={() => go(i)}>
+                  <Icon />
+                  {i === 0 ? writing + '工作台' : name}
+                  {i === 1 && <em>{db.items.length}</em>}
+                </button>
+              )
+            })}
+            <button className="choose-desk" onClick={() => go(hubPage)}>
+              <LayoutGrid />
+              切换工作台
             </button>
-          )
-        })}
-        <footer>
-          <div className="avatar">写</div>
-          <div>
-            本地工作台<small>无需登录</small>
+            <footer>
+              <div className="avatar">织</div>
+              <div>
+                我的工作台<small>保存在此浏览器</small>
+              </div>
+            </footer>
+          </aside>
+        )}
+        {menu && <div className="backdrop" onClick={() => toggle(false)} />}
+        <main className={isHome ? 'lobby' : ''} inert={menu}>
+          <header>
+            {isHome ? (
+              <div className="brand">
+                <img src="./fox.svg" alt="" />
+                <div>织梦者</div>
+              </div>
+            ) : (
+              <>
+                <button
+                  className="mobile"
+                  aria-expanded={menu}
+                  aria-label="目录"
+                  onClick={() => toggle(true)}
+                >
+                  <PanelLeft />
+                </button>
+                <button className="desk-return" onClick={() => go(hubPage)} aria-label="返回工作台选择">
+                  <LayoutGrid />
+                  <span>工作台</span>
+                </button>
+                <b>{page === 0 ? writing : page === briefPage ? '商单制作' : labels[page]}</b>
+              </>
+            )}
+            <span className="spacer" />
+            <span>
+              <CalendarDays />
+              {new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}
+            </span>
+            <span className={failure ? 'bad' : 'local'}>
+              <HardDrive />
+              {failure ? '本地保存异常' : '本地保存'}
+            </span>
+            {!configuring && visible('agent') && <AgentButton />}
+            <button
+              type="button"
+              className="theme-toggle"
+              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            >
+              {theme === 'dark' ? <Sun /> : <Moon />}
+              <span>{theme === 'dark' ? '浅色' : '深色'}</span>
+            </button>
+          </header>
+          <article key={rev} inert={!!conflict}>
+            <Suspense fallback={<p role="status">正在打开工作台…</p>}>
+              {failure && (
+                <div role="alert" className="save-error bad">
+                  {failure.message}
+                  <button onClick={failure.retry}>重试保存</button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        download(await backupBlob(failure.attempt), '织梦者-未保存副本')
+                      } catch {
+                        download(jsonFile({ attempt: failure.attempt, current: db }), '织梦者-临时文字与索引')
+                      }
+                    }}
+                  >
+                    导出临时副本
+                  </button>
+                </div>
+              )}
+              {configuring ? (
+                <Setup initial={chosen} finish={commitPreferences} cancel={() => switchSetup(false)} />
+              ) : isHome ? (
+                <Hub db={db} go={go} enter={enter} manage={() => switchSetup(true)} />
+              ) : page === briefPage ? (
+                <Commercial {...props} />
+              ) : Page ? (
+                <Page {...props} />
+              ) : (
+                <>
+                  <h1>数据备份</h1>
+                  <section>
+                    <h2>
+                      {db.items.length} 条灵感 · {db.posts.length} 条发布记录
+                    </h2>
+                    <p>内容保存在当前浏览器和网址下。换电脑、换端口或清理浏览器前，先导出一份。</p>
+                    <p>
+                      备份包含商单原文和初稿、自留内容、压缩图片、答题进度、草稿、复盘与规则，不含 Agent
+                      配置和密钥。请妥善保管明文备份。
+                    </p>
+                    <div className="row">
+                      {working && <small role="status">正在处理备份，请留在此页…</small>}
+                      <button className="primary" disabled={working} onClick={backup}>
+                        <Download />
+                        导出 JSON
+                      </button>
+                      <label className="btn">
+                        <Upload />
+                        导入 JSON
+                        <input
+                          type="file"
+                          hidden
+                          accept=".json"
+                          disabled={working}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) restore(file)
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </section>
+                </>
+              )}
+            </Suspense>
+          </article>
+        </main>
+        {conflict && paused && (
+          <div className="save-error">
+            跨页版本冲突，写入暂停<button onClick={() => pause(false)}>核对版本</button>
           </div>
-        </footer>
-      </aside>
-      {menu && <div className="backdrop" onClick={() => toggle(false)} />}
-      <main inert={menu}>
-        <header>
-          <button className="mobile" aria-expanded={menu} aria-label="目录" onClick={() => toggle(true)}>
-            <PanelLeft />
-          </button>
-          <b>{labels[page]}</b>
-          <span className="spacer" />
-          <span>
-            <CalendarDays />
-            {new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}
-          </span>
-          <span className={failure ? 'bad' : 'local'}>
-            <HardDrive />
-            {failure ? '本地保存异常' : '本地保存'}
-          </span>
-          <AgentButton />
-          <button
-            type="button"
-            className="theme-toggle"
-            aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          >
-            {theme === 'dark' ? <Sun /> : <Moon />}
-            <span>{theme === 'dark' ? '浅色' : '深色'}</span>
-          </button>
-        </header>
-        <article key={rev} inert={!!conflict}>
-          {failure && (
-            <div role="alert" className="save-error bad">
-              {failure.message}
-              <button onClick={failure.retry}>重试保存</button>
+        )}
+        {conflict && !paused && (
+          <Modal label="跨页版本冲突" close={() => pause(true)}>
+            <h2>另一页更新了正在编辑的内容</h2>
+            <p>另一页的内容已保存。本页暂停写入，请先保留需要的版本。</p>
+            <button
+              onClick={async () => {
+                try {
+                  download(await backupBlob(conflict.local), '织梦者-本页副本')
+                } catch {
+                  download(jsonFile(conflict.local), '织梦者-本页文字与索引')
+                }
+              }}
+            >
+              导出本页副本
+            </button>
+            <button
+              onClick={() => {
+                if (!confirm('已保存需要的本页内容？确认后载入另一页的最新版本。')) return
+                try {
+                  const raw = localStorage.getItem(key)
+                  if (!raw) throw Error()
+                  apply(validate(raw))
+                  stored = raw
+                  editingField.current = null
+                  fail(null)
+                  conflicted(null)
+                } catch {
+                  say('最新数据不可读，请保留本页副本')
+                }
+              }}
+            >
+              使用另一页的版本
+            </button>
+          </Modal>
+        )}
+        {leave && (
+          <Modal label="离开编辑" close={() => ask(null)}>
+            <h2>有内容还没保存</h2>
+            <p>可以保存后离开，或回来继续编辑。</p>
+            <div className="row">
               <button
+                className="primary"
+                disabled={guard.current?.busy}
                 onClick={async () => {
-                  try {
-                    download(await backupBlob(failure.attempt), '织梦者-未保存副本')
-                  } catch {
-                    download(jsonFile({ attempt: failure.attempt, current: db }), '织梦者-临时文字与索引')
-                  }
+                  ask(null)
+                  if (await guard.current?.save()) leave()
                 }}
               >
-                导出临时副本
+                保存并离开
               </button>
+              <button
+                disabled={guard.current?.busy}
+                onClick={() => {
+                  guard.current?.discard()
+                  ask(null)
+                  leave()
+                }}
+              >
+                放弃并离开
+              </button>
+              <button onClick={() => ask(null)}>继续编辑</button>
             </div>
-          )}
-          {Page ? (
-            <Page {...props} />
-          ) : (
-            <>
-              <h1>数据备份</h1>
-              <section>
-                <h2>
-                  {db.items.length} 条灵感 · {db.posts.length} 条发布记录
-                </h2>
-                <p>内容保存在当前浏览器和网址下。换电脑、换端口或清理浏览器前，先导出一份。</p>
-                <p>
-                  备份包含自留内容、压缩图片、答题进度、草稿、复盘与规则，不含 Agent
-                  配置和密钥。请妥善保管明文备份。
-                </p>
-                <div className="row">
-                  {working && <small role="status">正在处理备份，请留在此页…</small>}
-                  <button className="primary" disabled={working} onClick={backup}>
-                    <Download />
-                    导出 JSON
-                  </button>
-                  <label className="btn">
-                    <Upload />
-                    导入 JSON
-                    <input
-                      type="file"
-                      hidden
-                      accept=".json"
-                      disabled={working}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (file) restore(file)
-                        e.target.value = ''
-                      }}
-                    />
-                  </label>
-                </div>
-              </section>
-            </>
-          )}
-        </article>
-      </main>
-      {conflict && paused && (
-        <div className="save-error">
-          跨页版本冲突，写入暂停<button onClick={() => pause(false)}>核对版本</button>
-        </div>
-      )}
-      {conflict && !paused && (
-        <Modal label="跨页版本冲突" close={() => pause(true)}>
-          <h2>另一页更新了正在编辑的内容</h2>
-          <p>另一页的内容已保存。本页暂停写入，请先保留需要的版本。</p>
-          <button
-            onClick={async () => {
-              try {
-                download(await backupBlob(conflict.local), '织梦者-本页副本')
-              } catch {
-                download(jsonFile(conflict.local), '织梦者-本页文字与索引')
-              }
-            }}
-          >
-            导出本页副本
-          </button>
-          <button
-            onClick={() => {
-              if (!confirm('已保存需要的本页内容？确认后载入另一页的最新版本。')) return
-              try {
-                const raw = localStorage.getItem(key)
-                if (!raw) throw Error()
-                apply(validate(raw))
-                stored = raw
-                editingField.current = null
-                fail(null)
-                conflicted(null)
-              } catch {
-                say('最新数据不可读，请保留本页副本')
-              }
-            }}
-          >
-            使用另一页的版本
-          </button>
-        </Modal>
-      )}
-      {leave && (
-        <Modal label="离开编辑" close={() => ask(null)}>
-          <h2>有内容还没保存</h2>
-          <p>可以保存后离开，或回来继续编辑。</p>
-          <div className="row">
-            <button
-              className="primary"
-              disabled={guard.current?.busy}
-              onClick={async () => {
-                ask(null)
-                if (await guard.current?.save()) leave()
-              }}
-            >
-              保存并离开
-            </button>
-            <button
-              disabled={guard.current?.busy}
-              onClick={() => {
-                guard.current?.discard()
-                ask(null)
-                leave()
-              }}
-            >
-              放弃并离开
-            </button>
-            <button onClick={() => ask(null)}>继续编辑</button>
+          </Modal>
+        )}
+        {msg && (
+          <div className="toast" role="status">
+            {msg}
           </div>
-        </Modal>
-      )}
-      {msg && (
-        <div className="toast" role="status">
-          {msg}
-        </div>
-      )}
-    </AgentProvider>
+        )}
+      </AgentProvider>
+    </Features.Provider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

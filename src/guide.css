@@ -1,0 +1,89 @@
+.draft-options:not(:empty) {
+  margin-top: 12px;
+}
+.setup .quick-tweet {
+  margin-top: 12px;
+}
+.guide-update {
+  margin: 16px 0;
+}
+.guide-update p,
+.guide-update small {
+  color: var(--ink-secondary);
+  display: block;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.tweet-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  background: var(--bg-subtle);
+  border-radius: var(--r-md);
+  margin-bottom: 18px;
+}
+.tweet-steps button {
+  background: transparent;
+  color: var(--ink-secondary);
+  box-shadow: none;
+  border: 0;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 0;
+}
+.tweet-steps button span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tweet-steps button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.tweet-steps button[aria-current],
+.tweet-steps button[aria-current]:hover:not(:disabled) {
+  color: var(--green);
+  font-weight: 700;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-btn);
+}
+.columns.free-write,
+.tweet-final {
+  max-width: 780px;
+  margin: 20px auto;
+  grid-template-columns: 100%;
+}
+.free-write .draft {
+  min-height: 40vh;
+}
+.tweet-final .raw {
+  font-size: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+  padding: 12px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.starts + .tweet-entry.bridge {
+  margin: 18px 0 0;
+}
+@media (max-width: 600px) {
+  .tweet-steps {
+    gap: 2px;
+    padding: 3px;
+  }
+  .tweet-steps button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .tweet-steps button span {
+    font-size: 11px;
+  }
+  .setup .quick-tweet {
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .tweet-steps button span {
+    display: none;
+  }
+}

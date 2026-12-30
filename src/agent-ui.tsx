@@ -251,7 +251,12 @@ type Options = {
   analysis?: boolean
   organize?: (cards: Card[]) => ReactNode
 }
-export function AI({
+import { useVisible } from './features'
+export function AI(props: Parameters<typeof AgentPanel>[0]) {
+  const visible = useVisible()
+  return visible('agent') ? <AgentPanel {...props} /> : null
+}
+function AgentPanel({
   title = '跨日语义联想',
   task,
   data,

@@ -9,7 +9,7 @@ export type Props = {
   guard: React.MutableRefObject<Leave | null>
   go: (i: number) => void
   say: (s: string) => void
-  start: (i: number, refs?: string[], topic?: string) => void
+  start: (i: number, refs?: string[], topic?: string, design?: boolean | 'free') => void
 }
 export function Select<T extends string>({
   label,
@@ -34,22 +34,43 @@ export function Select<T extends string>({
   )
 }
 type Meta = Pick<Item, 'level' | 'tags' | 'kind'>
-export function Fields({ v, set }: { v: Meta; set: (a: Partial<Meta>) => void }) {
+export function Fields({
+  v,
+  set,
+  privacyOnly,
+}: {
+  v: Meta
+  set: (a: Partial<Meta>) => void
+  privacyOnly?: boolean
+}) {
   return (
     <div className="row fields">
-      <Select label="素材类型" list={types} value={v.kind} set={(kind) => set({ kind })} />
-      <label>
-        标签
-        <input value={v.tags} placeholder="用空格隔开" onChange={(e) => set({ tags: e.target.value })} />
-      </label>
+      {!privacyOnly && (
+        <>
+          <Select label="素材类型" list={types} value={v.kind} set={(kind) => set({ kind })} />
+          <label>
+            标签
+            <input value={v.tags} placeholder="用空格隔开" onChange={(e) => set({ tags: e.target.value })} />
+          </label>
+        </>
+      )}
       <Select label="公开范围" list={privacy} value={v.level} set={(level) => set({ level })} />
     </div>
   )
 }
-export function CopyButton({ text, title = '复制' }: { text: string; title?: string }) {
+export function CopyButton({
+  text,
+  title = '复制',
+  primary = false,
+}: {
+  text: string
+  title?: string
+  primary?: boolean
+}) {
   const [msg, set] = useState('')
   return (
     <button
+      className={primary ? 'primary' : undefined}
       disabled={!text.trim()}
       onClick={async () => {
         try {
