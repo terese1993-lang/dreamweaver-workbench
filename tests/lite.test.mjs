@@ -1,6 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { standard, saved, analyze, defaults, manual, inspect, overlap, styles, key } from '../lite/model.ts'
+import {
+  archiveDraft,
+  recover,
+  standard,
+  saved,
+  analyze,
+  defaults,
+  manual,
+  inspect,
+  overlap,
+  styles,
+  key,
+} from '../lite/model.ts'
 
 test('lite templates provide three prompts, with a separate browser key', () => {
   assert.equal(defaults.length, 4)
@@ -57,4 +69,50 @@ test('lite preserves older drafts and keeps optional tools off until selected', 
   assert.equal(invalid.draft, previous.draft)
   assert.equal(invalid.options, undefined)
   assert.equal(invalid.palette, undefined)
+})
+
+test('legacy duplicates stay individually addressable even when one other card is invalid', () => {
+  const card = analyze('我的文风', ['昨晚回家的路上遇到了大雨。'])
+  const first = recover({
+    chosen: card,
+    custom: [card, {}, card],
+    step: 2,
+    draft: '正文',
+    subject: manual('自己的事', false),
+  })
+  assert.equal(first.custom.length, 2)
+  assert.notEqual(first.custom[0].id, first.custom[1].id)
+  assert.equal(first.chosen?.id, first.custom[0].id)
+  const roundtrip = recover(JSON.parse(JSON.stringify({ ...first, chosen: first.custom[1] })))
+  assert.equal(roundtrip.chosen?.id, first.custom[1].id)
+  const removed = recover({ ...roundtrip, custom: [] })
+  assert.deepEqual(removed.chosen, defaults[0])
+  assert.equal(removed.draft, '正文')
+  assert.equal(removed.subject.title, '自己的事')
+})
+
+test('invalid optional fields do not erase chat, history, or the working draft', () => {
+  const chat = { question: 1, answer: '下雨了', detail: '鞋湿了', follow: true }
+  const s = recover({
+    chat,
+    history: [{ body: '旧稿', time: 1 }, null],
+    subject: {},
+    draft: '草稿',
+    step: 2,
+    prompt: 9,
+  })
+  assert.deepEqual(s.chat, chat)
+  assert.equal(s.prompt, 0)
+  assert(s.free)
+  assert.equal(s.draft, '草稿')
+  assert.equal(s.history.length, 1)
+  assert.equal(recover({ step: 3, draft: '   ' }).step, 2)
+})
+
+test('archive preserves exact line breaks, deduplicates and ignores empty bodies', () => {
+  const s = recover({ draft: '  一行\n换行\n' })
+  const history = archiveDraft(s)
+  assert.equal(history[0].body, s.draft)
+  assert.equal(archiveDraft({ ...s, history }).length, 1)
+  assert.deepEqual(archiveDraft({ ...s, history }, '  '), history)
 })

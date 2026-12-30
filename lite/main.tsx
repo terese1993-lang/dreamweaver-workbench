@@ -46,15 +46,19 @@ import {
   analyze,
   key,
   restore,
+  archiveDraft,
+  emptyWork,
   manual,
   inspect,
   overlap,
 } from './model'
+import { Chat, Angles, History, everydayQuestion } from './Guidance'
 import { Dictation } from './Dictation'
 import { OptionsPage, names } from './Options'
 import { palettes, standard, type Options, type Palette } from './model'
 import './style.css'
 import './palette.css'
+import './guidance.css'
 
 const steps = [
   [Feather, '选对标', '选写法', '选对标与文风'],
@@ -81,26 +85,52 @@ async function read(path: string) {
   return r.json()
 }
 
-function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; close: () => void }) {
+function Custom({
+  save,
+  close,
+  initial,
+  choices,
+}: {
+  initial?: Style
+  choices: Style[]
+  save: (s: Style, corpus?: string[]) => void
+  close: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [self, mode] = useState(true)
-  const [name, rename] = useState('')
+  const [self, mode] = useState(!initial?.name.startsWith('@'))
+  const [name, rename] = useState(initial?.name.replace(/^@/, '') ?? '')
+  const [previous, remember] = useState<string[]>()
   const [texts, edit] = useState([''])
   const [problem, error] = useState('')
   const [loading, busy] = useState(false)
-  const [card, review] = useState<Style>()
+  const [card, review] = useState<Style | undefined>(initial)
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
   const samples = texts.map((t) => t.trim()).filter(Boolean)
   const handle = name.trim().replace(/^@+/, '').trim()
-  const ready = (self || handle) && samples.length > 0 && !loading && !problem
+  const label = self ? handle || '我的文风' : '@' + handle
+  const conflict = choices.some((v) => v !== initial && v.name.trim().toLowerCase() === label.toLowerCase())
+  const ready = (self || handle) && samples.length > 0 && !loading
+  function replaceTexts(next: string[]) {
+    remember(texts)
+    edit(next)
+    error('')
+  }
+  function dismiss() {
+    if (
+      (card === initial && !samples.length && name === (initial?.name.replace(/^@/, '') ?? '')) ||
+      confirm('放弃未保存的修改和本次语料？')
+    )
+      close()
+  }
   async function upload(file: File, index: number) {
     busy(true)
     error('')
     try {
       const content = await readBrief(file)
-      edit(texts.map((v, j) => (j === index ? content : v)))
+      if (!texts[index].trim() || confirm('替换这一份语料？'))
+        replaceTexts(texts.map((v, j) => (j === index ? content : v)))
     } catch (e) {
       error(e instanceof Error ? e.message : '无法读取文件，请粘贴语料。')
     } finally {
@@ -108,6 +138,10 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
     }
   }
   function extract() {
+    if (new Set(samples).size !== samples.length) {
+      error('有两份语料相同，请移除重复的那份。')
+      return
+    }
     if (samples.some((v) => v.length > 80000)) {
       error('每份语料最多 8 万字，请缩短后再试。')
       return
@@ -118,7 +152,7 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
       error('请提供可读的原文，单独的链接无法提炼。')
       return
     }
-    review(analyze(self ? handle || '我的文风' : '@' + handle, samples))
+    review(analyze(label, samples))
     dialog.current?.scrollTo(0, 0)
   }
   const fields = [
@@ -129,24 +163,37 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
     ['phrases', '常用表达'],
   ] as const
   return (
-    <dialog ref={dialog} onCancel={close} aria-labelledby="add-title">
+    <dialog
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault()
+        dismiss()
+      }}
+      aria-labelledby="add-title"
+    >
       <div className="row">
-        <h2 id="add-title">{card ? '确认文风卡' : '文风提炼'}</h2>
-        <button aria-label="关闭" className="icon" onClick={close}>
+        <h2 id="add-title">{card ? (initial ? '编辑文风卡' : '确认文风卡') : '文风提炼'}</h2>
+        <button aria-label="关闭" className="icon" onClick={dismiss}>
           <X />
         </button>
       </div>
       {!card ? (
         <>
-          <p className="muted">提交语料后，在本机分析写法。原文不会上传，也不会填进草稿。</p>
-          <div className="tabs">
-            <button aria-pressed={self} onClick={() => mode(true)}>
-              我的文风
-            </button>
-            <button aria-pressed={!self} onClick={() => mode(false)}>
-              对标账号
-            </button>
-          </div>
+          <p className="muted">
+            {initial
+              ? '原语料没有存档。重新提炼将更新卡片内容，保存后生效。'
+              : '在本机分析写法。语料不会上传、存档或填进草稿。'}
+          </p>
+          {!initial && (
+            <div className="tabs">
+              <button aria-pressed={self} onClick={() => mode(true)}>
+                我的文风
+              </button>
+              <button aria-pressed={!self} onClick={() => mode(false)}>
+                对标账号
+              </button>
+            </div>
+          )}
           <label>
             {self ? '文风名称（选填）' : '账号名'}
             <input
@@ -158,10 +205,18 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
           </label>
           {texts.map((value, i) => (
             <div className="corpus" key={i}>
-              <div className="row">
+              <div className="row wrap">
                 <b>
                   {self ? '语料' : '代表推文'} {i + 1}
                 </b>
+                <button
+                  className="text danger"
+                  disabled={loading || (texts.length === 1 && !value)}
+                  aria-label={'移除语料 ' + (i + 1)}
+                  onClick={() => replaceTexts(texts.length === 1 ? [''] : texts.filter((_, j) => j !== i))}
+                >
+                  {texts.length === 1 ? '清空' : '移除'}
+                </button>
                 <label className="file">
                   <Plus />
                   导入文件
@@ -186,14 +241,36 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
                 value={value}
                 onChange={(e) => {
                   error('')
+                  remember(undefined)
                   edit(texts.map((t, j) => (j === i ? e.target.value : t)))
                 }}
               />
             </div>
           ))}
+          {previous && (
+            <button
+              className="text"
+              disabled={loading}
+              onClick={() => {
+                edit(previous)
+                remember(undefined)
+                error('')
+              }}
+            >
+              撤销语料修改
+            </button>
+          )}
           <small>支持 TXT、MD、DOCX 和文字 PDF，每份最多 8 万字、12 MB。</small>
           {texts.length < 3 && (
-            <button disabled={loading} className="text another" onClick={() => edit([...texts, ''])}>
+            <button
+              disabled={loading}
+              className="text another"
+              onClick={() => {
+                error('')
+                remember(undefined)
+                edit([...texts, ''])
+              }}
+            >
               <Plus />
               再加一份（最多 3 份）
             </button>
@@ -207,9 +284,18 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
       ) : (
         <>
           <p className="note">{card.evidence}</p>
-          <p>
-            <b>{card.name}</b> · 按语料估算，可以直接改。
-          </p>
+          <label>
+            {self ? '文风名称' : '对标账号（自动加 @）'}
+            <input
+              aria-label="卡片名称"
+              maxLength={40}
+              value={name}
+              placeholder={self ? '我的文风' : '账号名'}
+              onChange={(e) => rename(e.target.value)}
+            />
+          </label>
+          {conflict && <p role="alert">已有同名卡片，请改个名字或回首页编辑原卡。</p>}
+          {!self && !handle && <p role="alert">请填写账号名。</p>}
           <div className="fields">
             {fields.map(([k, v]) => (
               <label key={k}>
@@ -241,20 +327,36 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
             ))}
           </details>
           <div className="row">
-            <button className="text" onClick={() => review(undefined)}>
-              修改语料
+            <button
+              className="text"
+              onClick={() => {
+                review(undefined)
+                dialog.current?.scrollTo(0, 0)
+              }}
+            >
+              {initial ? '重新导入语料' : '修改语料'}
             </button>
             <button
               className="primary"
-              disabled={fields.some(([k]) => !card[k]?.trim()) || card.questions.some((v) => !v.trim())}
+              disabled={
+                conflict ||
+                (!self && !handle) ||
+                fields.some(([k]) => !card[k]?.trim()) ||
+                card.questions.some((v) => !v.trim())
+              }
               onClick={() =>
                 save(
-                  { ...card, example: [card.hook, card.tone, card.ending].join(' · ').slice(0, 135) },
-                  samples,
+                  {
+                    ...card,
+                    id: initial?.id ?? crypto.randomUUID(),
+                    name: label,
+                    example: [card.hook, card.tone, card.ending].join(' · ').slice(0, 135).trimEnd(),
+                  },
+                  samples.length ? samples : undefined,
                 )
               }
             >
-              保存并选话题 <ArrowRight />
+              {initial ? '保存修改' : '保存并选话题'} <ArrowRight />
             </button>
           </div>
         </>
@@ -274,23 +376,42 @@ function Topics({
   patch: (d: Partial<State>) => void
   pick: (t: Topic) => void
 }) {
-  const [news, toggle] = useState(s.subject?.source === '自选新闻' || (!s.idea && !!s.news))
+  const tab = s.tab ?? (s.subject?.source === '自选新闻' || (!s.idea && !!s.news) ? 'news' : 'idea')
+  const news = tab === 'news'
+  const [cleared, undo] = useState<Partial<State>>()
+  const source = news ? '自选新闻' : '自己的事'
+  function change(v: string) {
+    undo(undefined)
+    patch({
+      [tab]: v,
+      ...(s.subject?.source === source
+        ? { subject: v.trim() ? manual(v, news) : undefined, angle: undefined }
+        : {}),
+    })
+  }
   const [more, expand] = useState(false)
   const [items, update] = useState<Topic[]>([])
   const [date, setDate] = useState('')
   const [offline, failed] = useState(false)
   useEffect(() => {
     if (!options.hot) return
+    let ignore = false
+    failed(false)
     read('hot')
       .then((data) => {
+        if (ignore) return
         const parsed = feed.parse(data)
         update(parsed.items)
         setDate(parsed.updatedAt)
       })
       .catch(() => {
+        if (ignore) return
         failed(true)
         update(examples)
       })
+    return () => {
+      ignore = true
+    }
   }, [options.hot])
   const value = news ? s.news : s.idea
   const stale = date && Date.now() - Date.parse(date) > 86400000
@@ -299,37 +420,95 @@ function Topics({
       <h1>今天想写点什么？</h1>
       <section className="manual panel">
         <div className="tabs">
-          {['自己的事', '粘贴新闻或链接'].map((name, i) => (
-            <button key={name} aria-pressed={news === !!i} onClick={() => toggle(!!i)}>
-              {i ? <Link2 /> : <PenLine />}
+          {(
+            [
+              ['idea', '自己的事'],
+              ['news', '粘贴新闻或链接'],
+              ['chat', '聊聊找灵感'],
+            ] as const
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              aria-pressed={tab === id}
+              onClick={() => {
+                undo(undefined)
+                patch({ tab: id })
+              }}
+            >
+              {id === 'chat' ? <MessageCircle /> : id === 'news' ? <Link2 /> : <PenLine />}
               {name}
             </button>
           ))}
         </div>
-        <div className="entry">
-          <Dictation
-            key={String(news)}
-            label="自选话题"
-            rows={2}
-            voice={options.voice}
-            value={value}
-            set={(v) => patch(news ? { news: v } : { idea: v })}
-            placeholder={
-              news
-                ? '贴一段新闻或链接，作为写作参考（不会读取网页）'
-                : '一句话就好，比如今天第一次坐无人驾驶出租车'
-            }
-          />
+        {tab === 'chat' ? (
+          <Chat s={s} patch={patch} voice={options.voice} pick={pick} />
+        ) : (
+          <div className="entry">
+            <Dictation
+              key={String(news)}
+              label="自选话题"
+              rows={2}
+              voice={options.voice}
+              value={value}
+              set={change}
+              placeholder={
+                news
+                  ? '贴一段新闻或链接，作为写作参考（不会读取网页）'
+                  : '一句话就好，比如今天第一次坐无人驾驶出租车'
+              }
+            />
+            {value.trim() && (
+              <Angles topic={manual(value, news)} index={s.angle} select={(angle) => patch({ angle })} />
+            )}
+            <div className="row wrap">
+              {cleared ? (
+                <button
+                  className="text"
+                  onClick={() => {
+                    patch(cleared)
+                    undo(undefined)
+                  }}
+                >
+                  撤销清空
+                </button>
+              ) : (
+                <button
+                  className="text"
+                  disabled={!value}
+                  onClick={() => {
+                    change('')
+                    undo({ [tab]: value, subject: s.subject, angle: s.angle })
+                  }}
+                >
+                  清空输入
+                </button>
+              )}
+              <button
+                className="primary next"
+                aria-label="开始写"
+                disabled={!value.trim()}
+                onClick={() => pick(manual(value, news))}
+              >
+                下一步，写正文 <ArrowRight />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+      {s.subject && (
+        <div className="row current">
+          <small>当前话题 · {s.subject.title}</small>
           <button
-            className="primary next"
-            aria-label="开始写"
-            disabled={!value.trim()}
-            onClick={() => pick(manual(value, news))}
+            className="text"
+            onClick={() => {
+              undo(undefined)
+              patch({ subject: undefined, angle: undefined })
+            }}
           >
-            下一步，写正文 <ArrowRight />
+            取消选题
           </button>
         </div>
-      </section>
+      )}
       {options.hot && (
         <>
           <div className="hotHead row">
@@ -365,9 +544,9 @@ function Topics({
               </article>
             ))}
           </div>
-          {!more && items.length > 4 && (
-            <button className="text more" onClick={() => expand(true)}>
-              再看 {items.length - 4} 条 <ChevronDown />
+          {items.length > 4 && (
+            <button className="text more" onClick={() => expand(!more)}>
+              {more ? '收起热点' : '再看 ' + (items.length - 4) + ' 条'} <ChevronDown />
             </button>
           )}
         </>
@@ -406,19 +585,39 @@ function Commerce({ close }: { close: () => void }) {
 }
 
 function App() {
-  const lastCorpus = useRef<{ style: Style; samples: string[] } | null>(null)
-  const [s, set] = useState(restore)
+  const corpus = useRef(new Map<string, string[]>())
+  const [loaded] = useState(restore)
+  const lastSaved = useRef(loaded.source)
+  const [s, set] = useState(loaded.state)
+  const [historyOpen, openHistory] = useState(false)
+  const [undoDraft, rememberDraft] = useState<Partial<State>>()
+  const [notice, announce] = useState('')
   const [catalog, refresh] = useState(defaults)
-  const [adding, show] = useState(false)
+  const [adding, show] = useState<Style | true | false>(false)
   const [memory, warn] = useState(false)
   const [copied, status] = useState('')
   const [configuring, configure] = useState(!s.options)
   const [commercial, setCommercial] = useState(false)
   const options = s.options ?? standard
   const palette = s.palette ?? 'morandi'
-  const [candidate, choose] = useState(s.chosen)
+  function resetWork(archive: boolean) {
+    if (
+      archive &&
+      (s.idea || s.news || s.chat || s.subject) &&
+      !confirm('只把正文放进存稿历史，并清空本次话题和聊天。继续吗？')
+    )
+      return
+    if (!archive && !confirm('清空正文、话题和聊天？已存的历史和文风卡会保留。')) return
+    const { draft, idea, news, subject, tab, chat, angle, prompt, free, step } = s
+    rememberDraft({ draft, idea, news, subject, tab, chat, angle, prompt, free, step })
+    set({ ...s, ...emptyWork, history: archive ? archiveDraft(s) : s.history })
+    announce(archive ? '正文已存入历史。' : '已清空当前内容。')
+    window.scrollTo(0, 0)
+  }
   const fallback = useRef<HTMLTextAreaElement>(null)
   function patch(d: Partial<State>) {
+    if (['draft', 'idea', 'news', 'subject', 'chat', 'history'].some((k) => k in d)) rememberDraft(undefined)
+    announce('')
     set((old) => ({ ...old, ...d }))
   }
   useEffect(() => {
@@ -430,7 +629,16 @@ function App() {
     document.documentElement.dataset.theme = s.dark ? 'dark' : 'light'
     document.documentElement.dataset.palette = palette
     try {
-      localStorage.setItem(key, JSON.stringify(s))
+      if (lastSaved.current === undefined || localStorage.getItem(key) !== lastSaved.current) {
+        warn(true)
+        return
+      }
+      // Opening a second tab must not rewrite the first tab's saved snapshot.
+      if (s === loaded.state) return
+      const data = JSON.stringify(s)
+      localStorage.setItem(key, data)
+      lastSaved.current = data
+      warn(false)
     } catch {
       warn(true)
     }
@@ -440,13 +648,35 @@ function App() {
     status('')
   }, [s.step, configuring])
   const { step, draft, chosen, subject } = s
+  const daily = subject?.source === '随手聊聊' && !chosen?.id && chosen?.name === '个人复盘'
   const stats = inspect(draft)
-  const select = (st: Style, custom = false) => {
-    choose(st)
-    show(false)
-    patch({ step: 1, chosen: st, free: false, prompt: 0, ...(custom ? { custom: [st, ...s.custom] } : {}) })
+  function removeStyle(st: Style) {
+    if (
+      !confirm(
+        '删除「' +
+          st.name +
+          '」？' +
+          (chosen?.id === st.id ? '将选用默认的「' + catalog[0].name + '」。' : '') +
+          '正文和话题会保留。',
+      )
+    )
+      return
+    corpus.current.delete(st.id!)
+    patch({
+      custom: s.custom.filter((v) => v.id !== st.id),
+      ...(chosen?.id === st.id ? { chosen: catalog[0], prompt: 0 } : {}),
+    })
+    announce(chosen?.id === st.id ? '已删除，已选用「' + catalog[0].name + '」。' : '已删除文风卡。')
   }
-  const pick = (t: Topic) => patch({ step: 2, free: false, prompt: 0, subject: t })
+  const select = (st: Style) => patch({ step: 1, chosen: st, free: false, prompt: 0 })
+  const pick = (t: Topic) =>
+    patch({
+      step: 2,
+      free: false,
+      prompt: 0,
+      subject: t,
+      angle: ['自己的事', '自选新闻'].includes(t.source) ? s.angle : undefined,
+    })
   const free = () => patch({ step: 2, free: true })
   const guide = () => patch({ free: false, step: !chosen ? 0 : !subject ? 1 : 2 })
   async function copy() {
@@ -459,18 +689,16 @@ function App() {
     }
   }
   const choices = options.corpus ? [...catalog, ...s.custom] : catalog
-  const selected =
-    candidate && choices.includes(candidate)
-      ? candidate
-      : choices.find((st) => JSON.stringify(st) === JSON.stringify(candidate))
-  const corpus = lastCorpus.current
+  const selected = chosen?.id
+    ? choices.find((st) => st.id === chosen.id)
+    : catalog.find((st) => st.name === chosen?.name)
   const reviewSources =
     step === 3 &&
     overlap(draft, [
-      ...(corpus && corpus.style === chosen ? corpus.samples : []),
-      subject?.title || '',
+      ...(chosen?.id ? (corpus.current.get(chosen.id) ?? []) : []),
+      subject && !['自己的事', '随手聊聊'].includes(subject.source) ? subject.title : '',
       subject?.summary || '',
-      s.chosen?.example || '',
+      !chosen?.id ? chosen?.example || '' : '',
     ])
   const skip = (
     <button className="text skip" onClick={free}>
@@ -568,14 +796,43 @@ function App() {
             })}
           </nav>
           <main className={'step' + step}>
-            {memory && <p role="alert">浏览器未能保存，请在离开前复制草稿。</p>}
+            {memory && (
+              <p role="alert">当前浏览器无法保存，或另一页已更新。离开前请先复制正文和需要的内容。</p>
+            )}
+            {!memory && notice && (
+              <p role="status" className="note">
+                {notice}
+              </p>
+            )}
+            {undoDraft && (
+              <button
+                className="text"
+                onClick={() => {
+                  patch(undoDraft)
+                  rememberDraft(undefined)
+                }}
+              >
+                撤销清空，恢复上次内容
+              </button>
+            )}
             {step === 0 && (
               <>
                 <div className="hero">
                   <div>
                     <h1>想怎么开头？</h1>
                     <p>跟着提示写一条 X 推文。</p>
-                    {skip}
+                    <div className="heroActions">
+                      <button
+                        className="text chatStart"
+                        onClick={() =>
+                          patch({ step: 1, chosen: chosen ?? catalog[1], tab: 'chat', free: false })
+                        }
+                      >
+                        <MessageCircle />
+                        没想好？聊聊今天
+                      </button>
+                      {skip}
+                    </div>
                   </div>
                   <img src={desk} alt="" />
                 </div>
@@ -588,29 +845,48 @@ function App() {
                 )}
                 <div className="row sectionHead">
                   <h2>对标风格</h2>
-                  <small>选一个你喜欢的开头</small>
+                  <small>选一种适合这件事的写法</small>
                 </div>
                 <div className="grid">
                   {choices.map((st, i) => {
                     const Icon = icons[i] && i < catalog.length ? icons[i] : AtSign
                     return (
-                      <button
-                        key={i}
-                        className="panel choice"
-                        aria-pressed={st === selected}
-                        onClick={() => choose(st)}
-                      >
-                        <span className="symbol">
-                          <Icon />
-                        </span>
-                        <span>
-                          <strong>{st.name}</strong>
-                          <span className="sample">{st.example}</span>
-                        </span>
-                        <span className="mark">
-                          <Check />
-                        </span>
-                      </button>
+                      <div key={st.id ?? i} className={st.id ? 'customCard' : ''}>
+                        <button
+                          className="panel choice"
+                          aria-pressed={st === selected}
+                          onClick={() => patch({ chosen: st, prompt: 0 })}
+                        >
+                          <span className="symbol">
+                            <Icon />
+                          </span>
+                          <span>
+                            <strong>{st.name}</strong>
+                            <span className="feature">
+                              {st.description ?? [st.hook, st.tone, st.ending].filter(Boolean).join(' · ')}
+                            </span>
+                            <span className="sample">{st.id ? st.pace : st.example}</span>
+                          </span>
+                          <span className="mark">
+                            <Check />
+                          </span>
+                        </button>
+                        {st.id && (
+                          <div className="manage">
+                            <button className="text" aria-label={'编辑 ' + st.name} onClick={() => show(st)}>
+                              <PencilLine />
+                              编辑
+                            </button>
+                            <button
+                              className="text danger"
+                              aria-label={'删除 ' + st.name}
+                              onClick={() => removeStyle(st)}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )
                   })}
                 </div>
@@ -630,9 +906,18 @@ function App() {
                 </button>
                 {adding && (
                   <Custom
-                    save={(st, corpus) => {
-                      lastCorpus.current = { style: st, samples: corpus }
-                      select(st, true)
+                    initial={adding === true ? undefined : adding}
+                    choices={choices}
+                    save={(st, samples) => {
+                      if (samples) corpus.current.set(st.id!, samples)
+                      if (adding === true)
+                        patch({ step: 1, chosen: st, free: false, prompt: 0, custom: [st, ...s.custom] })
+                      else
+                        patch({
+                          custom: s.custom.map((v) => (v.id === st.id ? st : v)),
+                          ...(chosen?.id === st.id ? { chosen: st } : {}),
+                        })
+                      show(false)
                     }}
                     close={() => show(false)}
                   />
@@ -657,7 +942,9 @@ function App() {
             {step === 1 && (
               <>
                 <small className="chosen">
-                  {chosen?.name} · {chosen?.hook} · {chosen?.pace} · {chosen?.tone}
+                  {s.tab === 'chat'
+                    ? '回答和补充都只保存在当前浏览器。'
+                    : [chosen?.name, chosen?.hook, chosen?.pace, chosen?.tone].join(' · ')}
                 </small>
                 <Topics options={options} s={s} patch={patch} pick={pick} />
               </>
@@ -676,10 +963,16 @@ function App() {
                       )}
                     </div>
                     <strong>{subject.title}</strong>
-                    <p>{subject.angle}</p>
+                    <Angles topic={subject} index={s.angle} select={(angle) => patch({ angle })} />
                     <div className="hint">
-                      <b>{chosen.name}</b> · {chosen.hook} · {chosen.pace} · {chosen.tone}{' '}
-                      {chosen.ending && ' · ' + chosen.ending}
+                      {daily ? (
+                        '用自己的话讲一件小事。想写几句都可以。'
+                      ) : (
+                        <>
+                          <b>{chosen.name}</b> · {chosen.hook} · {chosen.pace} · {chosen.tone}
+                          {chosen.ending && ' · ' + chosen.ending}
+                        </>
+                      )}
                     </div>
                     {options.corpus && chosen.evidence && (
                       <details>
@@ -695,11 +988,17 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    <p className="question">
-                      {options.corpus && chosen.evidence && (
-                        <b>{[chosen.hook, chosen.pace, chosen.ending][s.prompt]} · </b>
-                      )}
-                      {chosen.questions[s.prompt]}
+                    <p className="question" aria-live="polite">
+                      <b>
+                        {
+                          [
+                            '先说当时的场景，或直接说结论。',
+                            '补一个你亲眼见过或核实过的细节。',
+                            '想听听读者怎么说？留一个他们能回答的问题。',
+                          ][s.prompt]
+                        }
+                      </b>
+                      {daily ? everydayQuestion(subject.title, s.prompt) : chosen.questions[s.prompt]}
                     </p>
                   </section>
                 )}
@@ -796,6 +1095,22 @@ function App() {
                 </div>
               </>
             )}
+            <div className="workActions">
+              <button className="text" onClick={() => openHistory(true)}>
+                存稿历史（{s.history?.length ?? 0}）
+              </button>
+              {draft.trim() && (
+                <button className="text" onClick={() => resetWork(true)}>
+                  存稿并新写
+                </button>
+              )}
+              {(draft || s.idea || s.news || subject || s.chat) && (
+                <button className="text danger" onClick={() => resetWork(false)}>
+                  清空当前
+                </button>
+              )}
+            </div>
+            {historyOpen && <History s={s} patch={patch} close={() => openHistory(false)} />}
             {(options.full || options.commerce) && (
               <div className="extensions">
                 {options.commerce && (

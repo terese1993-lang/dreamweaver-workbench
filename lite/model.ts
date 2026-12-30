@@ -3,6 +3,8 @@ import bundled from './styles.json' with { type: 'json' }
 
 const line = z.string().trim().min(1).max(200)
 const style = z.object({
+  id: line.optional(),
+  description: line.optional(),
   name: line,
   example: line,
   hook: line,
@@ -43,6 +45,14 @@ export const standard = { voice: true, hot: true, corpus: true, checks: false, c
 export type Options = typeof standard
 export const palettes = ['morandi', 'song'] as const
 export type Palette = (typeof palettes)[number]
+const conversation = z.object({
+  question: z.number().int().min(0).max(4),
+  answer: z.string(),
+  detail: z.string(),
+  follow: z.boolean(),
+})
+export type Conversation = z.infer<typeof conversation>
+const archive = z.object({ body: z.string().min(1), time: z.number() })
 export const saved = z.object({
   palette: z.enum(palettes).optional().catch(undefined),
   options: z
@@ -63,28 +73,82 @@ export const saved = z.object({
   idea: z.string(),
   news: z.string(),
   chosen: style.optional(),
+  tab: z.enum(['idea', 'news', 'chat']).optional(),
+  chat: conversation.optional(),
+  angle: z.number().int().min(0).max(2).optional(),
+  history: z.array(archive).optional(),
   custom: z.array(style),
   subject: topic.optional(),
   prompt: z.number().int().min(0).max(2),
 })
 export type State = z.infer<typeof saved>
 export const key = 'dreamweaver.lite.v1'
-export function restore(): State {
-  const blank = {
-    step: 0,
-    dark: matchMedia('(prefers-color-scheme: dark)').matches,
-    free: false,
-    draft: '',
-    idea: '',
-    news: '',
-    custom: [],
-    prompt: 0,
+// Recover independently so one invalid card can't erase unrelated writing.
+export function recover(raw: unknown, dark = false): State {
+  const s: State = { step: 0, dark, free: false, draft: '', idea: '', news: '', custom: [], prompt: 0 }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return s
+  for (const [k, field] of Object.entries(saved.shape)) {
+    const v = Reflect.get(raw, k)
+    if (v === undefined) continue
+    if (k === 'custom' && Array.isArray(v)) {
+      s.custom = v.flatMap((item) => {
+        const parsed = style.safeParse(item)
+        return parsed.success ? [parsed.data] : []
+      })
+    } else if (k === 'history' && Array.isArray(v)) {
+      s.history = v.flatMap((item) => {
+        const parsed = archive.safeParse(item)
+        return parsed.success ? [parsed.data] : []
+      })
+    } else {
+      const parsed = field.safeParse(v)
+      if (parsed.success) Object.assign(s, { [k]: parsed.data })
+    }
   }
+  const active = s.custom.findIndex((st) =>
+    s.chosen?.id ? st.id === s.chosen.id : JSON.stringify(st) === JSON.stringify(s.chosen),
+  )
+  const ids = new Set<string>()
+  for (const st of s.custom) {
+    if (!st.id || ids.has(st.id)) st.id = crypto.randomUUID()
+    ids.add(st.id)
+  }
+  if (active >= 0) s.chosen = s.custom[active]
+  else if (s.chosen?.id || s.chosen?.evidence) s.chosen = defaults[0]
+  if (s.step === 3 && !s.draft.trim()) s.step = 2
+  if (s.step === 2 && !s.subject) s.free = true
+  if (s.step > 0 && !s.free && !s.chosen) s.chosen = defaults[0]
+  return s
+}
+
+export function restore() {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches
   try {
-    return saved.parse(JSON.parse(localStorage.getItem(key) || 'null'))
+    const source = localStorage.getItem(key)
+    const raw = source === null ? {} : JSON.parse(source)
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error()
+    return { state: recover(raw, dark), source }
   } catch {
-    return blank
+    // Undefined prevents overwriting unreadable storage.
+    return { state: recover({}, dark), source: undefined }
   }
+}
+
+export function archiveDraft(s: State, body = s.draft) {
+  const history = s.history ?? []
+  return body.trim() ? [{ body, time: Date.now() }, ...history.filter((item) => item.body !== body)] : history
+}
+export const emptyWork: Partial<State> = {
+  draft: '',
+  idea: '',
+  news: '',
+  chat: undefined,
+  tab: undefined,
+  subject: undefined,
+  angle: undefined,
+  free: false,
+  step: 0,
+  prompt: 0,
 }
 
 export function analyze(name: string, samples: string[]): Style {

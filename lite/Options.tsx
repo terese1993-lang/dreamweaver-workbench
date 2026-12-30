@@ -100,6 +100,7 @@ export function OptionsPage({
         </summary>
         <div className="panel options">{basics.map(row)}</div>
       </details>
+      {initial&&<button className="text" onClick={()=>change(standard)}>恢复默认功能</button>}
       <div className="row actions">
         <button className="text" onClick={initial ? cancel : () => save(standard)}>
           {initial ? '取消' : '跳过，用默认设置'}
