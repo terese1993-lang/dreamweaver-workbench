@@ -1,11 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Palette as Paint,
   Moon,
   Sun,
   ArrowRight,
   ArrowLeft,
-  ChevronRight,
+  Compass,
+  Settings2,
+  BriefcaseBusiness,
+  Layers,
+  BookOpenCheck,
   Plus,
   UserRoundPlus,
   Copy,
@@ -45,9 +50,18 @@ import {
   inspect,
   overlap,
 } from './model'
+import { Dictation } from './Dictation'
+import { OptionsPage, names } from './Options'
+import { palettes, standard, type Options, type Palette } from './model'
 import './style.css'
+import './palette.css'
 
-const steps = ['选对标', '找话题', '写正文', '预览复制']
+const steps = [
+  [Feather, '选对标', '选写法', '选对标与文风'],
+  [Compass, '找话题', '找话题', '找今天写什么'],
+  [PenLine, '写正文', '写正文', '写正文'],
+  [BookOpenCheck, '预览复制', '预览复制', '预览与复制'],
+] as const
 const icons = [Wrench, NotebookPen, MessageCircle, ListChecks, Feather, Lightbulb]
 const smallDate = (s: string) =>
   new Date(s).toLocaleString('zh-CN', {
@@ -250,10 +264,12 @@ function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; c
 }
 
 function Topics({
+  options,
   s,
   patch,
   pick,
 }: {
+  options: Options
   s: State
   patch: (d: Partial<State>) => void
   pick: (t: Topic) => void
@@ -264,6 +280,7 @@ function Topics({
   const [date, setDate] = useState('')
   const [offline, failed] = useState(false)
   useEffect(() => {
+    if (!options.hot) return
     read('hot')
       .then((data) => {
         const parsed = feed.parse(data)
@@ -274,7 +291,7 @@ function Topics({
         failed(true)
         update(examples)
       })
-  }, [])
+  }, [options.hot])
   const value = news ? s.news : s.idea
   const stale = date && Date.now() - Date.parse(date) > 86400000
   return (
@@ -290,72 +307,116 @@ function Topics({
           ))}
         </div>
         <div className="entry">
-          <textarea
-            aria-label="自选话题"
+          <Dictation
+            key={String(news)}
+            label="自选话题"
             rows={2}
+            voice={options.voice}
             value={value}
-            onChange={(e) => patch(news ? { news: e.target.value } : { idea: e.target.value })}
+            set={(v) => patch(news ? { news: v } : { idea: v })}
             placeholder={
               news
                 ? '贴一段新闻或链接，作为写作参考（不会读取网页）'
                 : '一句话就好，比如今天第一次坐无人驾驶出租车'
             }
           />
-          <button className="primary" disabled={!value.trim()} onClick={() => pick(manual(value, news))}>
-            开始写 <ArrowRight />
+          <button
+            className="primary next"
+            aria-label="开始写"
+            disabled={!value.trim()}
+            onClick={() => pick(manual(value, news))}
+          >
+            下一步，写正文 <ArrowRight />
           </button>
         </div>
       </section>
-      <div className="hotHead row">
-        <h2>
-          <Flame />
-          {offline ? '示例话题' : stale ? '上次热点' : '今日热点'}
-        </h2>
-        <small>{offline ? '热点暂时无法加载' : date ? smallDate(date) + ' 更新' : '正在加载…'}</small>
-      </div>
-      <div className="topics">
-        {items.slice(0, more ? items.length : 4).map((t, i) => (
-          <article className="panel story" key={i}>
-            <div className="row">
-              <small>
-                {t.category && <em>{t.category}</em>}
-                {t.source} {t.publishedAt && smallDate(t.publishedAt)}
-              </small>
-              {t.url && (
-                <a href={t.url} target="_blank" rel="noreferrer">
-                  原文 <ExternalLink />
-                </a>
-              )}
-            </div>
-            <button onClick={() => pick(t)}>
-              <strong>{t.title}</strong>
-              {t.summary && <span>{t.summary}</span>}
-              <span className="angle">
-                <Lightbulb />
-                {t.angle}
-                <ArrowRight />
-              </span>
+      {options.hot && (
+        <>
+          <div className="hotHead row">
+            <h2>
+              <Flame />
+              {offline ? '示例话题' : stale ? '上次热点' : '今日热点'}
+            </h2>
+            <small>{offline ? '热点暂时无法加载' : date ? smallDate(date) + ' 更新' : '正在加载…'}</small>
+          </div>
+          <div className="topics">
+            {items.slice(0, more ? items.length : 4).map((t, i) => (
+              <article className="panel story" key={i}>
+                <div className="row">
+                  <small>
+                    {t.category && <em>{t.category}</em>}
+                    {t.source} {t.publishedAt && smallDate(t.publishedAt)}
+                  </small>
+                  {t.url && (
+                    <a href={t.url} target="_blank" rel="noreferrer">
+                      原文 <ExternalLink />
+                    </a>
+                  )}
+                </div>
+                <button onClick={() => pick(t)}>
+                  <strong>{t.title}</strong>
+                  {t.summary && <span>{t.summary}</span>}
+                  <span className="angle">
+                    <Lightbulb />
+                    {t.angle}
+                    <ArrowRight />
+                  </span>
+                </button>
+              </article>
+            ))}
+          </div>
+          {!more && items.length > 4 && (
+            <button className="text more" onClick={() => expand(true)}>
+              再看 {items.length - 4} 条 <ChevronDown />
             </button>
-          </article>
-        ))}
-      </div>
-      {!more && items.length > 4 && (
-        <button className="text more" onClick={() => expand(true)}>
-          再看 {items.length - 4} 条 <ChevronDown />
-        </button>
+          )}
+        </>
       )}
     </>
   )
 }
 
+function Commerce({ close }: { close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={ref} onCancel={close} aria-label="商单">
+      <div className="row">
+        <h2>
+          <BriefcaseBusiness />
+          商单
+        </h2>
+        <button className="icon" aria-label="关闭" onClick={close}>
+          <X />
+        </button>
+      </div>
+      <p className="muted">
+        打开完整工作台，在「管理功能」中勾选「商单制作」，即可导入 Brief。这里的草稿不会一并带过去。
+      </p>
+      <a className="primary wide" href="../" target="_blank" rel="noreferrer">
+        打开完整工作台 <ExternalLink />
+      </a>
+      <button className="wide reserved" disabled>
+        一键发布商单 · 暂未开放
+      </button>
+    </dialog>
+  )
+}
+
 function App() {
-  const lastCorpus = useRef<string[]>([])
+  const lastCorpus = useRef<{ style: Style; samples: string[] } | null>(null)
   const [s, set] = useState(restore)
   const [catalog, refresh] = useState(defaults)
   const [adding, show] = useState(false)
   const [memory, warn] = useState(false)
   const [copied, status] = useState('')
-  const editor = useRef<HTMLTextAreaElement>(null)
+  const [configuring, configure] = useState(!s.options)
+  const [commercial, setCommercial] = useState(false)
+  const options = s.options ?? standard
+  const palette = s.palette ?? 'morandi'
+  const [candidate, choose] = useState(s.chosen)
   const fallback = useRef<HTMLTextAreaElement>(null)
   function patch(d: Partial<State>) {
     set((old) => ({ ...old, ...d }))
@@ -367,6 +428,7 @@ function App() {
   }, [])
   useEffect(() => {
     document.documentElement.dataset.theme = s.dark ? 'dark' : 'light'
+    document.documentElement.dataset.palette = palette
     try {
       localStorage.setItem(key, JSON.stringify(s))
     } catch {
@@ -376,12 +438,11 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
     status('')
-    if (s.step === 2) editor.current?.focus({ preventScroll: true })
-  }, [s.step])
+  }, [s.step, configuring])
   const { step, draft, chosen, subject } = s
   const stats = inspect(draft)
   const select = (st: Style, custom = false) => {
-    if (!custom) lastCorpus.current = []
+    choose(st)
     show(false)
     patch({ step: 1, chosen: st, free: false, prompt: 0, ...(custom ? { custom: [st, ...s.custom] } : {}) })
   }
@@ -397,6 +458,20 @@ function App() {
       requestAnimationFrame(() => fallback.current?.select())
     }
   }
+  const choices = options.corpus ? [...catalog, ...s.custom] : catalog
+  const selected =
+    candidate && choices.includes(candidate)
+      ? candidate
+      : choices.find((st) => JSON.stringify(st) === JSON.stringify(candidate))
+  const corpus = lastCorpus.current
+  const reviewSources =
+    step === 3 &&
+    overlap(draft, [
+      ...(corpus && corpus.style === chosen ? corpus.samples : []),
+      subject?.title || '',
+      subject?.summary || '',
+      s.chosen?.example || '',
+    ])
   const skip = (
     <button className="text skip" onClick={free}>
       <PenLine />
@@ -404,33 +479,34 @@ function App() {
     </button>
   )
   return (
-    <>
+    <div className={'workbench stage' + (configuring ? 0 : step)}>
       <header>
         <div className="bar">
           <div className="brand">
             <img src={fox} alt="" />
             织梦者 <em>发帖极简版</em>
           </div>
-          <nav aria-label="写作进度">
-            {steps.map((label, i) => (
-              <button
-                key={label}
-                aria-label={label}
-                aria-current={step === i ? 'step' : undefined}
-                disabled={
-                  (i === 3 && !draft.trim()) ||
-                  (i === 1 && !chosen) ||
-                  (i === 2 && !subject && !draft && !s.free)
-                }
-                onClick={() =>
-                  patch({ step: i, ...(i === 2 && (!subject || !chosen) ? { free: true } : {}) })
-                }
-              >
-                <span>{step > i && (!s.free || i >= 2) ? <Check /> : i + 1}</span>
-                {label}
-              </button>
-            ))}
-          </nav>
+          {!configuring && (
+            <button aria-label="功能设置" className="settings" onClick={() => configure(true)}>
+              <Settings2 />
+              <span>功能设置</span>
+            </button>
+          )}
+          <label className="pickPalette">
+            <Paint />
+            <select
+              aria-label="切换配色"
+              value={palette}
+              onChange={(e) => patch({ palette: e.target.value as Palette })}
+            >
+              {palettes.map((id) => (
+                <option key={id} value={id}>
+                  {names[id]}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
           <button
             className="icon"
             aria-label={s.dark ? '切换浅色' : '切换深色'}
@@ -440,219 +516,312 @@ function App() {
           </button>
         </div>
       </header>
-      <main className={'step' + step}>
-        {memory && <p role="alert">浏览器未能保存，请在离开前复制草稿。</p>}
-        {step === 0 && (
-          <>
-            <div className="hero">
-              <div>
-                <h1>你想像谁那样写？</h1>
-                <p>选一种喜欢的开头，跟着提示写一条 X 推文。</p>
-                {skip}
-              </div>
-              <img src={desk} alt="" />
-            </div>
-            {draft.trim() && (
-              <button className="resume" onClick={() => patch({ step: 2, free: s.free || !subject })}>
-                <PencilLine />
-                继续草稿<span>{draft}</span>
-                <ArrowRight />
-              </button>
-            )}
-            <div className="row sectionHead">
-              <h2>对标风格</h2>
-              <small>点击卡片选话题</small>
-            </div>
-            <div className="grid">
-              {[...catalog, ...s.custom].map((st, i) => {
-                const Icon = icons[i] && i < catalog.length ? icons[i] : AtSign
-                return (
-                  <button key={i} className={'panel choice c' + (i % 6)} onClick={() => select(st)}>
-                    <span className="symbol">
-                      <Icon />
-                    </span>
-                    <span>
-                      <strong>{st.name}</strong>
-                      <span className="sample">{st.example}</span>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                )
-              })}
-            </div>
-            <button className="add" onClick={() => show(true)}>
-              <UserRoundPlus />
-              文风提炼<span>导入我的语料或添加对标账号</span>
-              <Plus />
-            </button>
-            {adding && (
-              <Custom
-                save={(st, corpus) => {
-                  lastCorpus.current = corpus
-                  select(st, true)
-                }}
-                close={() => show(false)}
-              />
-            )}
-          </>
-        )}
-        {step > 0 && (
-          <div className="row back">
-            <button className="text" onClick={() => patch({ step: step === 2 && s.free ? 0 : step - 1 })}>
-              <ArrowLeft />
-              {step === 1 ? '重选对标' : step === 3 ? '返回修改' : s.free ? '回到首页' : '更换话题'}
-            </button>
-            {step === 1 ? (
-              <>{skip}</>
-            ) : step === 2 ? (
-              <button className="text" onClick={s.free ? guide : free}>
-                {s.free ? '跟着引导写' : '切换自由写'}
-              </button>
-            ) : null}
-          </div>
-        )}
-        {step === 1 && (
-          <>
-            <small className="chosen">
-              {chosen?.name} · {chosen?.hook} · {chosen?.pace} · {chosen?.tone}
-            </small>
-            <Topics s={s} patch={patch} pick={pick} />
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <h1>{s.free ? '自由写一条推文' : '把想法写下来'}</h1>
-            {!s.free && subject && chosen && (
-              <section className="panel guide">
-                <div className="row">
-                  <small>{subject.source}</small>
-                  {subject.url && (
-                    <a href={subject.url} target="_blank" rel="noreferrer">
-                      查看原文 <ExternalLink />
-                    </a>
-                  )}
-                </div>
-                <strong>{subject.title}</strong>
-                <p>{subject.angle}</p>
-                <div className="hint">
-                  <b>{chosen.name}</b> · {chosen.hook} · {chosen.pace} · {chosen.tone}{' '}
-                  {chosen.ending && ' · ' + chosen.ending}
-                </div>
-                {chosen.evidence && (
-                  <details>
-                    <summary>查看提炼依据和常用表达</summary>
-                    <p>{chosen.evidence}</p>
-                    <p>{chosen.phrases}</p>
-                  </details>
-                )}
-                <div className="tabs">
-                  {['开头', '展开', '收尾'].map((t, i) => (
-                    <button key={t} aria-pressed={s.prompt === i} onClick={() => patch({ prompt: i })}>
-                      {i + 1} {t}
-                    </button>
-                  ))}
-                </div>
-                <p className="question">
-                  {chosen.evidence && <b>{[chosen.hook, chosen.pace, chosen.ending][s.prompt]} · </b>}
-                  {chosen.questions[s.prompt]}
-                </p>
-              </section>
-            )}
-            <div className="panel edit">
-              <textarea
-                ref={editor}
-                aria-label="推文正文"
-                rows={s.free ? 10 : 6}
-                value={draft}
-                onChange={(e) => patch({ draft: e.target.value })}
-                placeholder={s.free ? '写下你想分享的事…' : '写下你的观察、经历或判断。你是怎么知道的？'}
-              />
-              <div className="row">
-                <small className={stats.weight > 280 ? 'warning' : ''}>
-                  {stats.count} 字 · 约 {stats.weight}/280
-                </small>
-                <button className="primary" disabled={!draft.trim()} onClick={() => patch({ step: 3 })}>
-                  预览推文 <ArrowRight />
+      {configuring ? (
+        <OptionsPage
+          palette={palette}
+          setPalette={(palette) => patch({ palette })}
+          initial={s.options}
+          save={(options) => {
+            patch({ options })
+            configure(false)
+          }}
+          cancel={() => configure(false)}
+        />
+      ) : (
+        <>
+          <nav aria-label="写作进度">
+            {steps.map(([Icon, label, short, long], i) => {
+              const done = i < step && (!s.free || i >= 2)
+              return (
+                <button
+                  key={label}
+                  className={'stage' + i + (done ? ' done' : '')}
+                  aria-label={label}
+                  aria-current={step === i ? 'step' : undefined}
+                  disabled={
+                    (i === 3 && !draft.trim()) ||
+                    (i === 1 && !chosen && !selected) ||
+                    (i === 2 && !subject && !draft && !s.free)
+                  }
+                  onClick={() =>
+                    i === 1 && step === 0 && selected
+                      ? select(selected)
+                      : patch({ step: i, ...(i === 2 && (!subject || !chosen) ? { free: true } : {}) })
+                  }
+                >
+                  <Icon />
+                  <span>
+                    <small>
+                      {done ? (
+                        <>
+                          <Check /> 已完成
+                        </>
+                      ) : (
+                        '0' + (i + 1)
+                      )}
+                    </small>
+                    <b>{long}</b>
+                    <b className="short">{short}</b>
+                  </span>
                 </button>
+              )
+            })}
+          </nav>
+          <main className={'step' + step}>
+            {memory && <p role="alert">浏览器未能保存，请在离开前复制草稿。</p>}
+            {step === 0 && (
+              <>
+                <div className="hero">
+                  <div>
+                    <h1>想怎么开头？</h1>
+                    <p>跟着提示写一条 X 推文。</p>
+                    {skip}
+                  </div>
+                  <img src={desk} alt="" />
+                </div>
+                {draft.trim() && (
+                  <button className="resume" onClick={() => patch({ step: 2, free: s.free || !subject })}>
+                    <PencilLine />
+                    继续草稿<span>{draft}</span>
+                    <ArrowRight />
+                  </button>
+                )}
+                <div className="row sectionHead">
+                  <h2>对标风格</h2>
+                  <small>选一个你喜欢的开头</small>
+                </div>
+                <div className="grid">
+                  {choices.map((st, i) => {
+                    const Icon = icons[i] && i < catalog.length ? icons[i] : AtSign
+                    return (
+                      <button
+                        key={i}
+                        className="panel choice"
+                        aria-pressed={st === selected}
+                        onClick={() => choose(st)}
+                      >
+                        <span className="symbol">
+                          <Icon />
+                        </span>
+                        <span>
+                          <strong>{st.name}</strong>
+                          <span className="sample">{st.example}</span>
+                        </span>
+                        <span className="mark">
+                          <Check />
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {options.corpus && (
+                  <button className="add" onClick={() => show(true)}>
+                    <UserRoundPlus />
+                    文风提炼<span>导入我的语料或添加对标账号</span>
+                    <Plus />
+                  </button>
+                )}
+                <button
+                  className="primary next wide"
+                  disabled={!selected}
+                  onClick={() => selected && select(selected)}
+                >
+                  下一步，找话题 <ArrowRight />
+                </button>
+                {adding && (
+                  <Custom
+                    save={(st, corpus) => {
+                      lastCorpus.current = { style: st, samples: corpus }
+                      select(st, true)
+                    }}
+                    close={() => show(false)}
+                  />
+                )}
+              </>
+            )}
+            {step > 0 && (
+              <div className="row back">
+                <button className="text" onClick={() => patch({ step: step === 2 && s.free ? 0 : step - 1 })}>
+                  <ArrowLeft />
+                  {step === 1 ? '重选对标' : step === 3 ? '返回修改' : s.free ? '回到首页' : '更换话题'}
+                </button>
+                {step === 1 ? (
+                  <>{skip}</>
+                ) : step === 2 ? (
+                  <button className="text" onClick={s.free ? guide : free}>
+                    {s.free ? '跟着引导写' : '切换自由写'}
+                  </button>
+                ) : null}
               </div>
-            </div>
-          </>
-        )}
-        {step === 3 && (
-          <>
-            <h1>发之前，读一遍</h1>
-            <article className="panel tweet">
-              <div className="row">
-                <img src={fox} alt="" />
-                <b>
-                  我 <small>@me</small>
-                </b>
-                <small>推文预览</small>
-              </div>
-              <p>{draft}</p>
-              <small className={stats.weight > 280 ? 'warning' : ''}>
-                {stats.count} 字 · 估算 {stats.weight}/280{' '}
-                {stats.weight > 280 && ' · 标准推文可能超长，建议精简'}
-              </small>
-            </article>
-            <section className="panel checks">
-              <h2>
-                <ScanText />
-                发前检查
-              </h2>
-              {overlap(draft, [
-                ...lastCorpus.current,
-                subject?.title || '',
-                subject?.summary || '',
-                chosen?.example || '',
-              ]) && (
-                <p role="alert">有连续文字和本次参考材料相同。核对引用和出处，再补上你自己的观察或判断。</p>
-              )}
-              {!s.free && subject && subject.source !== '自己的事' && (
-                <p>
-                  <b>观点</b>读者能看出哪一句是你的观察、判断或疑问吗？
-                </p>
-              )}
-              {stats.tips.map((t, i) => (
-                <p key={i}>
-                  <b>{['开头', '分段', '外链'][i]}</b>
-                  {t}
-                </p>
-              ))}
-            </section>
-            <div className="row actions">
-              <button className="text" onClick={() => patch({ step: 2 })}>
-                <PenLine />
-                再改一改
-              </button>
-              <button className="primary" onClick={copy}>
-                {copied === '已复制' ? <Check /> : <Copy />}
-                {copied || '复制推文'}
-              </button>
-            </div>
-            <div aria-live="polite">
-              {copied === '已复制' ? (
-                <div className="note row">
-                  已复制，去 X 粘贴后发布。
-                  <a href="https://x.com/compose/post" target="_blank" rel="noreferrer">
-                    打开 X <ExternalLink />
+            )}
+            {step === 1 && (
+              <>
+                <small className="chosen">
+                  {chosen?.name} · {chosen?.hook} · {chosen?.pace} · {chosen?.tone}
+                </small>
+                <Topics options={options} s={s} patch={patch} pick={pick} />
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <h1>{s.free ? '自由写一条推文' : '把想法写下来'}</h1>
+                {!s.free && subject && chosen && (
+                  <section className="panel guide">
+                    <div className="row">
+                      <small>{subject.source}</small>
+                      {subject.url && (
+                        <a href={subject.url} target="_blank" rel="noreferrer">
+                          查看原文 <ExternalLink />
+                        </a>
+                      )}
+                    </div>
+                    <strong>{subject.title}</strong>
+                    <p>{subject.angle}</p>
+                    <div className="hint">
+                      <b>{chosen.name}</b> · {chosen.hook} · {chosen.pace} · {chosen.tone}{' '}
+                      {chosen.ending && ' · ' + chosen.ending}
+                    </div>
+                    {options.corpus && chosen.evidence && (
+                      <details>
+                        <summary>查看提炼依据和常用表达</summary>
+                        <p>{chosen.evidence}</p>
+                        <p>{chosen.phrases}</p>
+                      </details>
+                    )}
+                    <div className="tabs">
+                      {['开头', '展开', '收尾'].map((t, i) => (
+                        <button key={t} aria-pressed={s.prompt === i} onClick={() => patch({ prompt: i })}>
+                          {i + 1} {t}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="question">
+                      {options.corpus && chosen.evidence && (
+                        <b>{[chosen.hook, chosen.pace, chosen.ending][s.prompt]} · </b>
+                      )}
+                      {chosen.questions[s.prompt]}
+                    </p>
+                  </section>
+                )}
+                <div className="panel edit">
+                  <Dictation
+                    label="推文正文"
+                    voice={options.voice}
+                    rows={s.free ? 10 : 6}
+                    value={draft}
+                    set={(draft) => patch({ draft })}
+                    placeholder={s.free ? '写下你想分享的事…' : '写下你的观察、经历或判断。你是怎么知道的？'}
+                  />
+                  <div className="row">
+                    <small className={stats.weight > 280 ? 'warning' : ''}>
+                      {stats.count} 字 · 约 {stats.weight}/280
+                    </small>
+                    <button
+                      className="primary next"
+                      aria-label="预览推文"
+                      disabled={!draft.trim()}
+                      onClick={() => patch({ step: 3 })}
+                    >
+                      下一步，预览 <ArrowRight />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <h1>发之前，读一遍</h1>
+                <article className="panel tweet">
+                  <div className="row">
+                    <img src={fox} alt="" />
+                    <b>
+                      我 <small>@me</small>
+                    </b>
+                    <small>推文预览</small>
+                  </div>
+                  <p>{draft}</p>
+                  <small className={stats.weight > 280 ? 'warning' : ''}>
+                    {stats.count} 字 · 估算 {stats.weight}/280{' '}
+                    {stats.weight > 280 && ' · 标准推文可能超长，建议精简'}
+                  </small>
+                </article>
+                {reviewSources && (
+                  <p className="note" role="alert">
+                    有连续文字和本次参考材料相同。核对引用和出处，再补上你自己的观察或判断。
+                  </p>
+                )}
+                {options.checks && (
+                  <section className="panel checks">
+                    <h2>
+                      <ScanText />
+                      发前检查
+                    </h2>
+                    {!s.free && subject && subject.source !== '自己的事' && (
+                      <p>
+                        <b>观点</b>读者能看出哪一句是你的观察、判断或疑问吗？
+                      </p>
+                    )}
+                    {stats.tips.map((t, i) => (
+                      <p key={i}>
+                        <b>{['开头', '分段', '外链'][i]}</b>
+                        {t}
+                      </p>
+                    ))}
+                  </section>
+                )}
+                <div className="row actions">
+                  <button className="text" onClick={() => patch({ step: 2 })}>
+                    <PenLine />
+                    再改一改
+                  </button>
+                  <button className="primary next" onClick={copy}>
+                    {copied === '已复制' ? <Check /> : <Copy />}
+                    {copied || '复制推文'}
+                  </button>
+                </div>
+                <div aria-live="polite">
+                  {copied === '已复制' ? (
+                    <div className="note row">
+                      已复制，去 X 粘贴后发布。
+                      <a href="https://x.com/compose/post" target="_blank" rel="noreferrer">
+                        打开 X <ExternalLink />
+                      </a>
+                    </div>
+                  ) : copied ? (
+                    <div className="note">
+                      浏览器未允许复制，请选中下方正文复制。
+                      <textarea ref={fallback} readOnly value={draft} />
+                    </div>
+                  ) : null}
+                </div>
+              </>
+            )}
+            {(options.full || options.commerce) && (
+              <div className="extensions">
+                {options.commerce && (
+                  <button onClick={() => setCommercial(true)}>
+                    <BriefcaseBusiness />
+                    商单
+                  </button>
+                )}
+                {options.full && (
+                  <a href="../" target="_blank" rel="noreferrer">
+                    <Layers />
+                    完整工作台
+                    <ExternalLink />
                   </a>
-                </div>
-              ) : copied ? (
-                <div className="note">
-                  浏览器未允许复制，请选中下方正文复制。
-                  <textarea ref={fallback} readOnly value={draft} />
-                </div>
-              ) : null}
-            </div>
-          </>
-        )}
-        <footer>
-          <LockKeyhole />
-          {memory ? '本次内容仅在页面中暂存' : '草稿和文风仅保存在当前浏览器'}
-        </footer>
-      </main>
-    </>
+                )}
+              </div>
+            )}
+            {commercial && <Commerce close={() => setCommercial(false)} />}
+            <footer>
+              <LockKeyhole />
+              {memory ? '本次内容仅在页面中暂存' : '草稿仅保存在当前浏览器'}
+            </footer>
+          </main>
+        </>
+      )}
+    </div>
   )
 }
 

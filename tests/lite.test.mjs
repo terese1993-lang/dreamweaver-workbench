@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, defaults, manual, inspect, overlap, styles, key } from '../lite/model.ts'
+import { standard, saved, analyze, defaults, manual, inspect, overlap, styles, key } from '../lite/model.ts'
 
 test('lite templates provide three prompts, with a separate browser key', () => {
   assert.equal(defaults.length, 4)
@@ -29,4 +29,32 @@ test('only https links are clickable and checks use the draft', () => {
   assert.equal(manual('https://example.com/news', true).url, 'https://example.com/news')
   assert.equal(inspect('字'.repeat(140)).weight, 280)
   assert.equal(inspect('去 https://example.com/news').weight, 26)
+})
+
+test('lite preserves older drafts and keeps optional tools off until selected', () => {
+  const previous = {
+    step: 2,
+    prompt: 1,
+    draft: '还没写完',
+    news: '',
+    idea: '一件小事',
+    free: true,
+    custom: [analyze('我的文风', ['今天去骑车。'])],
+    dark: true,
+  }
+  assert.deepEqual(saved.parse(previous), previous)
+  assert.deepEqual(standard, {
+    voice: true,
+    hot: true,
+    corpus: true,
+    checks: false,
+    commerce: false,
+    full: false,
+  })
+  const configured = { ...previous, palette: 'song', options: { ...standard, commerce: true, hot: false } }
+  assert.deepEqual(saved.parse(configured), configured)
+  const invalid = saved.parse({ ...previous, palette: 'unknown', options: { invalid: true } })
+  assert.equal(invalid.draft, previous.draft)
+  assert.equal(invalid.options, undefined)
+  assert.equal(invalid.palette, undefined)
 })

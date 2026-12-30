@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wash" x2="0" y2="1">
+      <stop stop-color="#567f7b" stop-opacity=".46"/><stop offset="1" stop-color="#95b8af" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rock" x2="0" y2="1">
+      <stop stop-color="#355d59" stop-opacity=".55"/><stop offset="1" stop-color="#71a79c" stop-opacity=".08"/>
+    </linearGradient>
+    <g id="pines" fill="#435f59" opacity=".68">
+      <path d="M0 0l1-34 1 34zm-10-22 10-10 11 10-10-2zm-6 9 15-12 15 12-12-3zm-3 9 19-13 17 13-16-4z"/>
+    </g>
+  </defs>
+  <circle fill="#b65938" opacity=".46" cx="1419" cy="76" r="35"/>
+  <g fill="url(#wash)">
+    <path d="M0 57L42 96 55 92 87 132 126 156 162 142 202 182 225 175 278 216 355 248 414 285 522 342H0Z"/>
+    <path d="M1600 42L1570 48 1532 105 1517 109 1487 148 1450 140 1422 169 1394 160 1354 195 1299 214 1255 268 1201 266 1121 316 1010 354H1600Z"/>
+    <path d="M0 273L55 220 70 222 115 174 146 193 158 190 192 248 247 253 329 332 560 387H0Z"/>
+    <path d="M1600 285L1540 231 1515 246 1479 215 1453 209 1432 227 1361 279 1331 267 1246 339 1163 377 1008 425H1600Z"/>
+  </g>
+  <g fill="url(#rock)">
+    <path d="M0 186L26 208 45 245 64 252 102 295 157 323 226 388 345 429 432 467H0Z"/>
+    <path d="M1600 164L1570 211 1558 260 1510 299 1481 312 1450 356 1405 382 1332 412 1204 469H1600Z"/>
+  </g>
+  <g opacity=".6">
+    <use href="#pines" x="25" y="216"/><use href="#pines" transform="translate(47 258) scale(.77)"/>
+    <use href="#pines" transform="translate(92 293) scale(.57)"/><use href="#pines" transform="translate(104 302) scale(.43)"/>
+    <use href="#pines" transform="translate(1516 301) scale(.9)"/><use href="#pines" transform="translate(1535 286) scale(.65)"/>
+    <use href="#pines" transform="translate(1466 345) scale(.54)"/>
+  </g>
+  <g stroke="#597b74" fill="none" stroke-linecap="round">
+    <path stroke-width="2" d="M128 42q10 0 16 7 4-12 15-16m14 40q8-1 14 6 2-9 11-12m-120 1q7 1 10 5 4-8 10-9"/>
+    <path opacity=".48" d="M0 453h249m-143 17h321M0 481h167m1185-31h248m-474 22h343m-47 20h178"/>
+  </g>
+</svg>

@@ -39,7 +39,23 @@ export const examples: Topic[] = [
     source: '示例',
   },
 ]
-const saved = z.object({
+export const standard = { voice: true, hot: true, corpus: true, checks: false, commerce: false, full: false }
+export type Options = typeof standard
+export const palettes = ['morandi', 'song'] as const
+export type Palette = (typeof palettes)[number]
+export const saved = z.object({
+  palette: z.enum(palettes).optional().catch(undefined),
+  options: z
+    .object({
+      voice: z.boolean(),
+      hot: z.boolean(),
+      corpus: z.boolean(),
+      checks: z.boolean(),
+      commerce: z.boolean(),
+      full: z.boolean(),
+    })
+    .optional()
+    .catch(undefined),
   step: z.number().int().min(0).max(3),
   dark: z.boolean(),
   free: z.boolean(),

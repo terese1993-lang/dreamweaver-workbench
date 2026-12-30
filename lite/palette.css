@@ -1,0 +1,320 @@
+.brand {
+  margin-right: auto;
+}
+.pickPalette {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+}
+.pickPalette svg {
+  pointer-events: none;
+  position: absolute;
+  left: 8px;
+}
+.pickPalette svg:last-child {
+  left: auto;
+  right: 6px;
+  width: 16px;
+}
+.pickPalette select {
+  appearance: none;
+  cursor: pointer;
+  padding: 0 26px 0 32px;
+  height: 44px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pickPalette select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.palettes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 8px 0 24px;
+}
+.palettes button {
+  min-height: 54px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.palettes [aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--soft);
+  color: var(--primary);
+}
+.swatch {
+  display: flex;
+  padding-left: 4px;
+}
+.swatch i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  margin-left: -5px;
+  border: 1px solid var(--paper);
+  background: #bd8367;
+}
+.swatch i:nth-child(2) {
+  background: #778f9e;
+}
+.swatch i:nth-child(3) {
+  background: #92ab94;
+}
+.song i {
+  background: #984634;
+}
+.song i:nth-child(2) {
+  background: #408284;
+}
+.song i:nth-child(3) {
+  background: #c4ad71;
+}
+
+/* Light paper and dark ink use the same four step hues. */
+:root[data-palette='song'] {
+  --bg: #f5f1e4;
+  --paper: #fffdf4;
+  --ink: #213636;
+  --muted: #53645f;
+  --line: #d6cfba;
+  --on: #fffcf1;
+  --warm: #983f2c;
+  --shadow: none;
+  --mist: 0.52;
+  --serif: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', serif;
+}
+:root[data-palette='song'][data-theme='dark'] {
+  --bg: #102628;
+  --paper: #192f30;
+  --ink: #f5eedb;
+  --muted: #b8cbc3;
+  --line: #415754;
+  --on: #102628;
+  --warm: #ffb09a;
+  --mist: 0.62;
+}
+[data-palette='song'] .stage0 {
+  --primary: #914531;
+  --soft: #f2ded0;
+}
+[data-palette='song'] .stage1 {
+  --primary: #24666e;
+  --soft: #d9eae6;
+}
+[data-palette='song'] .stage2 {
+  --primary: #326447;
+  --soft: #dfebd9;
+}
+[data-palette='song'] .stage3 {
+  --primary: #825923;
+  --soft: #f4e7c4;
+}
+[data-palette='song'][data-theme='dark'] .stage0 {
+  --primary: #f2ad91;
+  --soft: #4d3430;
+}
+[data-palette='song'][data-theme='dark'] .stage1 {
+  --primary: #92d4d4;
+  --soft: #1d4349;
+}
+[data-palette='song'][data-theme='dark'] .stage2 {
+  --primary: #b0d5ab;
+  --soft: #244536;
+}
+[data-palette='song'][data-theme='dark'] .stage3 {
+  --primary: #e8c785;
+  --soft: #493f2e;
+}
+[data-palette='song'] .workbench {
+  isolation: isolate;
+  min-height: 100dvh;
+  background: radial-gradient(
+    ellipse at 52% 26%,
+    color-mix(in srgb, var(--paper) 55%, transparent),
+    transparent 75%
+  );
+}
+[data-palette='song'] .workbench::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: min(55vh, 33vw);
+  background: url(./hills.svg) center bottom/100% 100% no-repeat;
+  opacity: var(--mist);
+}
+[data-palette='song'] :is(h1, h2, .brand, nav b, .choice strong, .next, .option strong) {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+[data-palette='song'] .brand em {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0;
+  color: var(--warm);
+  border: 1px solid currentColor;
+  background: transparent;
+}
+[data-palette='song'] h1 {
+  display: flex;
+  align-items: center;
+}
+[data-palette='song'] h1:before {
+  content: '';
+  width: 0.12em;
+  height: 0.9em;
+  margin-right: 0.34em;
+  background: var(--primary);
+}
+[data-palette='song'] header {
+  border-bottom: 3px double var(--line);
+}
+[data-palette='song']
+  :is(
+    .panel,
+    .add,
+    .resume,
+    button,
+    .mark,
+    .symbol,
+    .icon,
+    .pickPalette select,
+    em,
+    .note,
+    dialog,
+    textarea,
+    input,
+    .hero .skip
+  ) {
+  border-radius: 5px;
+}
+[data-palette='song'] nav button {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+[data-palette='song'] nav [aria-current],
+[data-palette='song'] .primary {
+  outline: 1px solid color-mix(in srgb, var(--on) 55%, transparent);
+  outline-offset: -5px;
+}
+[data-palette='song'] :is(button, a):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+[data-palette='song'] .sectionHead h2 {
+  color: var(--primary);
+}
+[data-palette='song'] .sectionHead:before {
+  content: '';
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+  order: 1;
+  margin: 0 8px;
+}
+[data-palette='song'] .sectionHead small {
+  order: 2;
+}
+[data-palette='song'] .hero img {
+  filter: saturate(0.65) sepia(0.16);
+}
+[data-palette='song'] .add {
+  background: var(--paper);
+  border-style: solid;
+}
+[data-palette='song'] .symbol {
+  border-radius: 50%;
+}
+@media (max-width: 620px) {
+  .brand em {
+    display: none;
+  }
+  .settings {
+    margin-left: 0;
+  }
+  .pickPalette select {
+    font-size: 13px;
+    padding-left: 8px;
+  }
+  .pickPalette svg:first-child {
+    display: none;
+  }
+  .bar {
+    padding-inline: 12px;
+  }
+  .palettes {
+    gap: 8px;
+    margin: 6px 0 18px;
+  }
+  .palettes button {
+    min-height: 48px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .swatch i {
+    width: 16px;
+    height: 16px;
+  }
+  [data-palette='song'] .workbench:before {
+    height: min(32vh, 35vw);
+  }
+}
+@media (max-width: 380px) {
+  .settings span {
+    display: none;
+  }
+  .settings {
+    width: 44px;
+  }
+  .swatch i {
+    width: 14px;
+    height: 14px;
+  }
+  [data-palette='song'] .setup .hero h1 {
+    font-size: 21px;
+  }
+  [data-palette='song'] .hero h1 {
+    letter-spacing: 0;
+  }
+  .palettes button {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 620px) {
+  .step0 .hero {
+    min-height: 115px;
+  }
+  .step0 .hero img {
+    top: 10%;
+  }
+  .step0 .hero p {
+    font-size: 13px;
+  }
+  .step0 .sectionHead {
+    margin-top: 10px;
+  }
+  .step0 .next {
+    margin-top: 14px;
+  }
+  .step0 .choice {
+    min-height: 78px;
+    padding-block: 11px;
+  }
+  .step0 .add {
+    margin-top: 10px;
+  }
+}
