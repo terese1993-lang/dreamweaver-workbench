@@ -1,0 +1,659 @@
+import { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Moon,
+  Sun,
+  ArrowRight,
+  ArrowLeft,
+  ChevronRight,
+  Plus,
+  UserRoundPlus,
+  Copy,
+  Check,
+  X,
+  PenLine,
+  ListChecks,
+  MessageCircle,
+  NotebookPen,
+  Wrench,
+  LockKeyhole,
+  ExternalLink,
+  Flame,
+  Link2,
+  Feather,
+  Lightbulb,
+  PencilLine,
+  ChevronDown,
+  AtSign,
+  ScanText,
+} from 'lucide-react'
+import { readBrief } from '../src/import-brief'
+import fox from '../public/fox.svg'
+import desk from '../public/desk.svg'
+import {
+  type Style,
+  type Topic,
+  type State,
+  styles,
+  feed,
+  examples,
+  defaults,
+  analyze,
+  key,
+  restore,
+  manual,
+  inspect,
+  overlap,
+} from './model'
+import './style.css'
+
+const steps = ['选对标', '找话题', '写正文', '预览复制']
+const icons = [Wrench, NotebookPen, MessageCircle, ListChecks, Feather, Lightbulb]
+const smallDate = (s: string) =>
+  new Date(s).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+async function read(path: string) {
+  const r = await fetch('./' + path + '.json', {
+    cache: 'no-store',
+    credentials: 'omit',
+    signal: AbortSignal.timeout(8500),
+  })
+  if (!r.ok) throw Error('加载失败')
+  return r.json()
+}
+
+function Custom({ save, close }: { save: (s: Style, corpus: string[]) => void; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [self, mode] = useState(true)
+  const [name, rename] = useState('')
+  const [texts, edit] = useState([''])
+  const [problem, error] = useState('')
+  const [loading, busy] = useState(false)
+  const [card, review] = useState<Style>()
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  const samples = texts.map((t) => t.trim()).filter(Boolean)
+  const handle = name.trim().replace(/^@+/, '').trim()
+  const ready = (self || handle) && samples.length > 0 && !loading && !problem
+  async function upload(file: File, index: number) {
+    busy(true)
+    error('')
+    try {
+      const content = await readBrief(file)
+      edit(texts.map((v, j) => (j === index ? content : v)))
+    } catch (e) {
+      error(e instanceof Error ? e.message : '无法读取文件，请粘贴语料。')
+    } finally {
+      busy(false)
+    }
+  }
+  function extract() {
+    if (samples.some((v) => v.length > 80000)) {
+      error('每份语料最多 8 万字，请缩短后再试。')
+      return
+    }
+    if (
+      samples.some((v) => !/[\p{L}\p{N}]/u.test(v.replace(/https?:\/\/\S+/g, '')) || /[\0\uFFFD]/.test(v))
+    ) {
+      error('请提供可读的原文，单独的链接无法提炼。')
+      return
+    }
+    review(analyze(self ? handle || '我的文风' : '@' + handle, samples))
+    dialog.current?.scrollTo(0, 0)
+  }
+  const fields = [
+    ['hook', '开头'],
+    ['pace', '节奏'],
+    ['tone', '语气'],
+    ['ending', '收尾'],
+    ['phrases', '常用表达'],
+  ] as const
+  return (
+    <dialog ref={dialog} onCancel={close} aria-labelledby="add-title">
+      <div className="row">
+        <h2 id="add-title">{card ? '确认文风卡' : '文风提炼'}</h2>
+        <button aria-label="关闭" className="icon" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {!card ? (
+        <>
+          <p className="muted">提交语料后，在本机分析写法。原文不会上传，也不会填进草稿。</p>
+          <div className="tabs">
+            <button aria-pressed={self} onClick={() => mode(true)}>
+              我的文风
+            </button>
+            <button aria-pressed={!self} onClick={() => mode(false)}>
+              对标账号
+            </button>
+          </div>
+          <label>
+            {self ? '文风名称（选填）' : '账号名'}
+            <input
+              value={name}
+              maxLength={40}
+              onChange={(e) => rename(e.target.value)}
+              placeholder={self ? '我的文风' : '@账号名或昵称'}
+            />
+          </label>
+          {texts.map((value, i) => (
+            <div className="corpus" key={i}>
+              <div className="row">
+                <b>
+                  {self ? '语料' : '代表推文'} {i + 1}
+                </b>
+                <label className="file">
+                  <Plus />
+                  导入文件
+                  <input
+                    type="file"
+                    aria-label={'导入语料 ' + (i + 1)}
+                    disabled={loading}
+                    accept=".txt,.md,.markdown,.docx,.pdf"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) void upload(f, i)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+              </div>
+              <textarea
+                aria-label={'语料 ' + (i + 1)}
+                rows={3}
+                disabled={loading}
+                placeholder="粘贴一篇旧文或一条完整推文，保留换行"
+                value={value}
+                onChange={(e) => {
+                  error('')
+                  edit(texts.map((t, j) => (j === i ? e.target.value : t)))
+                }}
+              />
+            </div>
+          ))}
+          <small>支持 TXT、MD、DOCX 和文字 PDF，每份最多 8 万字、12 MB。</small>
+          {texts.length < 3 && (
+            <button disabled={loading} className="text another" onClick={() => edit([...texts, ''])}>
+              <Plus />
+              再加一份（最多 3 份）
+            </button>
+          )}
+          {problem && <p role="alert">{problem}</p>}
+          <button className="primary wide" disabled={!ready} onClick={extract}>
+            <ScanText />
+            {loading ? '正在读取…' : '提炼文风'}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="note">{card.evidence}</p>
+          <p>
+            <b>{card.name}</b> · 按语料估算，可以直接改。
+          </p>
+          <div className="fields">
+            {fields.map(([k, v]) => (
+              <label key={k}>
+                {v}
+                <input
+                  maxLength={100}
+                  value={card[k]}
+                  onChange={(e) => review({ ...card, [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+          <details>
+            <summary>调整写作时的三个问题</summary>
+            {card.questions.map((x, i) => (
+              <label key={i}>
+                {['开头', '展开', '收尾'][i]}提示
+                <input
+                  maxLength={180}
+                  value={x}
+                  onChange={(e) =>
+                    review({
+                      ...card,
+                      questions: card.questions.map((t, j) => (j === i ? e.target.value : t)),
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </details>
+          <div className="row">
+            <button className="text" onClick={() => review(undefined)}>
+              修改语料
+            </button>
+            <button
+              className="primary"
+              disabled={fields.some(([k]) => !card[k]?.trim()) || card.questions.some((v) => !v.trim())}
+              onClick={() =>
+                save(
+                  { ...card, example: [card.hook, card.tone, card.ending].join(' · ').slice(0, 135) },
+                  samples,
+                )
+              }
+            >
+              保存并选话题 <ArrowRight />
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  )
+}
+
+function Topics({
+  s,
+  patch,
+  pick,
+}: {
+  s: State
+  patch: (d: Partial<State>) => void
+  pick: (t: Topic) => void
+}) {
+  const [news, toggle] = useState(s.subject?.source === '自选新闻' || (!s.idea && !!s.news))
+  const [more, expand] = useState(false)
+  const [items, update] = useState<Topic[]>([])
+  const [date, setDate] = useState('')
+  const [offline, failed] = useState(false)
+  useEffect(() => {
+    read('hot')
+      .then((data) => {
+        const parsed = feed.parse(data)
+        update(parsed.items)
+        setDate(parsed.updatedAt)
+      })
+      .catch(() => {
+        failed(true)
+        update(examples)
+      })
+  }, [])
+  const value = news ? s.news : s.idea
+  const stale = date && Date.now() - Date.parse(date) > 86400000
+  return (
+    <>
+      <h1>今天想写点什么？</h1>
+      <section className="manual panel">
+        <div className="tabs">
+          {['自己的事', '粘贴新闻或链接'].map((name, i) => (
+            <button key={name} aria-pressed={news === !!i} onClick={() => toggle(!!i)}>
+              {i ? <Link2 /> : <PenLine />}
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="entry">
+          <textarea
+            aria-label="自选话题"
+            rows={2}
+            value={value}
+            onChange={(e) => patch(news ? { news: e.target.value } : { idea: e.target.value })}
+            placeholder={
+              news
+                ? '贴一段新闻或链接，作为写作参考（不会读取网页）'
+                : '一句话就好，比如今天第一次坐无人驾驶出租车'
+            }
+          />
+          <button className="primary" disabled={!value.trim()} onClick={() => pick(manual(value, news))}>
+            开始写 <ArrowRight />
+          </button>
+        </div>
+      </section>
+      <div className="hotHead row">
+        <h2>
+          <Flame />
+          {offline ? '示例话题' : stale ? '上次热点' : '今日热点'}
+        </h2>
+        <small>{offline ? '热点暂时无法加载' : date ? smallDate(date) + ' 更新' : '正在加载…'}</small>
+      </div>
+      <div className="topics">
+        {items.slice(0, more ? items.length : 4).map((t, i) => (
+          <article className="panel story" key={i}>
+            <div className="row">
+              <small>
+                {t.category && <em>{t.category}</em>}
+                {t.source} {t.publishedAt && smallDate(t.publishedAt)}
+              </small>
+              {t.url && (
+                <a href={t.url} target="_blank" rel="noreferrer">
+                  原文 <ExternalLink />
+                </a>
+              )}
+            </div>
+            <button onClick={() => pick(t)}>
+              <strong>{t.title}</strong>
+              {t.summary && <span>{t.summary}</span>}
+              <span className="angle">
+                <Lightbulb />
+                {t.angle}
+                <ArrowRight />
+              </span>
+            </button>
+          </article>
+        ))}
+      </div>
+      {!more && items.length > 4 && (
+        <button className="text more" onClick={() => expand(true)}>
+          再看 {items.length - 4} 条 <ChevronDown />
+        </button>
+      )}
+    </>
+  )
+}
+
+function App() {
+  const lastCorpus = useRef<string[]>([])
+  const [s, set] = useState(restore)
+  const [catalog, refresh] = useState(defaults)
+  const [adding, show] = useState(false)
+  const [memory, warn] = useState(false)
+  const [copied, status] = useState('')
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const fallback = useRef<HTMLTextAreaElement>(null)
+  function patch(d: Partial<State>) {
+    set((old) => ({ ...old, ...d }))
+  }
+  useEffect(() => {
+    read('styles')
+      .then((data) => refresh(styles.parse(data)))
+      .catch(() => {})
+  }, [])
+  useEffect(() => {
+    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light'
+    try {
+      localStorage.setItem(key, JSON.stringify(s))
+    } catch {
+      warn(true)
+    }
+  }, [s])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    status('')
+    if (s.step === 2) editor.current?.focus({ preventScroll: true })
+  }, [s.step])
+  const { step, draft, chosen, subject } = s
+  const stats = inspect(draft)
+  const select = (st: Style, custom = false) => {
+    if (!custom) lastCorpus.current = []
+    show(false)
+    patch({ step: 1, chosen: st, free: false, prompt: 0, ...(custom ? { custom: [st, ...s.custom] } : {}) })
+  }
+  const pick = (t: Topic) => patch({ step: 2, free: false, prompt: 0, subject: t })
+  const free = () => patch({ step: 2, free: true })
+  const guide = () => patch({ free: false, step: !chosen ? 0 : !subject ? 1 : 2 })
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(draft)
+      status('已复制')
+    } catch {
+      status('请手动复制')
+      requestAnimationFrame(() => fallback.current?.select())
+    }
+  }
+  const skip = (
+    <button className="text skip" onClick={free}>
+      <PenLine />
+      跳过引导，直接写 <ArrowRight />
+    </button>
+  )
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <div className="brand">
+            <img src={fox} alt="" />
+            织梦者 <em>发帖极简版</em>
+          </div>
+          <nav aria-label="写作进度">
+            {steps.map((label, i) => (
+              <button
+                key={label}
+                aria-label={label}
+                aria-current={step === i ? 'step' : undefined}
+                disabled={
+                  (i === 3 && !draft.trim()) ||
+                  (i === 1 && !chosen) ||
+                  (i === 2 && !subject && !draft && !s.free)
+                }
+                onClick={() =>
+                  patch({ step: i, ...(i === 2 && (!subject || !chosen) ? { free: true } : {}) })
+                }
+              >
+                <span>{step > i && (!s.free || i >= 2) ? <Check /> : i + 1}</span>
+                {label}
+              </button>
+            ))}
+          </nav>
+          <button
+            className="icon"
+            aria-label={s.dark ? '切换浅色' : '切换深色'}
+            onClick={() => patch({ dark: !s.dark })}
+          >
+            {s.dark ? <Sun /> : <Moon />}
+          </button>
+        </div>
+      </header>
+      <main className={'step' + step}>
+        {memory && <p role="alert">浏览器未能保存，请在离开前复制草稿。</p>}
+        {step === 0 && (
+          <>
+            <div className="hero">
+              <div>
+                <h1>你想像谁那样写？</h1>
+                <p>选一种喜欢的开头，跟着提示写一条 X 推文。</p>
+                {skip}
+              </div>
+              <img src={desk} alt="" />
+            </div>
+            {draft.trim() && (
+              <button className="resume" onClick={() => patch({ step: 2, free: s.free || !subject })}>
+                <PencilLine />
+                继续草稿<span>{draft}</span>
+                <ArrowRight />
+              </button>
+            )}
+            <div className="row sectionHead">
+              <h2>对标风格</h2>
+              <small>点击卡片选话题</small>
+            </div>
+            <div className="grid">
+              {[...catalog, ...s.custom].map((st, i) => {
+                const Icon = icons[i] && i < catalog.length ? icons[i] : AtSign
+                return (
+                  <button key={i} className={'panel choice c' + (i % 6)} onClick={() => select(st)}>
+                    <span className="symbol">
+                      <Icon />
+                    </span>
+                    <span>
+                      <strong>{st.name}</strong>
+                      <span className="sample">{st.example}</span>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                )
+              })}
+            </div>
+            <button className="add" onClick={() => show(true)}>
+              <UserRoundPlus />
+              文风提炼<span>导入我的语料或添加对标账号</span>
+              <Plus />
+            </button>
+            {adding && (
+              <Custom
+                save={(st, corpus) => {
+                  lastCorpus.current = corpus
+                  select(st, true)
+                }}
+                close={() => show(false)}
+              />
+            )}
+          </>
+        )}
+        {step > 0 && (
+          <div className="row back">
+            <button className="text" onClick={() => patch({ step: step === 2 && s.free ? 0 : step - 1 })}>
+              <ArrowLeft />
+              {step === 1 ? '重选对标' : step === 3 ? '返回修改' : s.free ? '回到首页' : '更换话题'}
+            </button>
+            {step === 1 ? (
+              <>{skip}</>
+            ) : step === 2 ? (
+              <button className="text" onClick={s.free ? guide : free}>
+                {s.free ? '跟着引导写' : '切换自由写'}
+              </button>
+            ) : null}
+          </div>
+        )}
+        {step === 1 && (
+          <>
+            <small className="chosen">
+              {chosen?.name} · {chosen?.hook} · {chosen?.pace} · {chosen?.tone}
+            </small>
+            <Topics s={s} patch={patch} pick={pick} />
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <h1>{s.free ? '自由写一条推文' : '把想法写下来'}</h1>
+            {!s.free && subject && chosen && (
+              <section className="panel guide">
+                <div className="row">
+                  <small>{subject.source}</small>
+                  {subject.url && (
+                    <a href={subject.url} target="_blank" rel="noreferrer">
+                      查看原文 <ExternalLink />
+                    </a>
+                  )}
+                </div>
+                <strong>{subject.title}</strong>
+                <p>{subject.angle}</p>
+                <div className="hint">
+                  <b>{chosen.name}</b> · {chosen.hook} · {chosen.pace} · {chosen.tone}{' '}
+                  {chosen.ending && ' · ' + chosen.ending}
+                </div>
+                {chosen.evidence && (
+                  <details>
+                    <summary>查看提炼依据和常用表达</summary>
+                    <p>{chosen.evidence}</p>
+                    <p>{chosen.phrases}</p>
+                  </details>
+                )}
+                <div className="tabs">
+                  {['开头', '展开', '收尾'].map((t, i) => (
+                    <button key={t} aria-pressed={s.prompt === i} onClick={() => patch({ prompt: i })}>
+                      {i + 1} {t}
+                    </button>
+                  ))}
+                </div>
+                <p className="question">
+                  {chosen.evidence && <b>{[chosen.hook, chosen.pace, chosen.ending][s.prompt]} · </b>}
+                  {chosen.questions[s.prompt]}
+                </p>
+              </section>
+            )}
+            <div className="panel edit">
+              <textarea
+                ref={editor}
+                aria-label="推文正文"
+                rows={s.free ? 10 : 6}
+                value={draft}
+                onChange={(e) => patch({ draft: e.target.value })}
+                placeholder={s.free ? '写下你想分享的事…' : '写下你的观察、经历或判断。你是怎么知道的？'}
+              />
+              <div className="row">
+                <small className={stats.weight > 280 ? 'warning' : ''}>
+                  {stats.count} 字 · 约 {stats.weight}/280
+                </small>
+                <button className="primary" disabled={!draft.trim()} onClick={() => patch({ step: 3 })}>
+                  预览推文 <ArrowRight />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <h1>发之前，读一遍</h1>
+            <article className="panel tweet">
+              <div className="row">
+                <img src={fox} alt="" />
+                <b>
+                  我 <small>@me</small>
+                </b>
+                <small>推文预览</small>
+              </div>
+              <p>{draft}</p>
+              <small className={stats.weight > 280 ? 'warning' : ''}>
+                {stats.count} 字 · 估算 {stats.weight}/280{' '}
+                {stats.weight > 280 && ' · 标准推文可能超长，建议精简'}
+              </small>
+            </article>
+            <section className="panel checks">
+              <h2>
+                <ScanText />
+                发前检查
+              </h2>
+              {overlap(draft, [
+                ...lastCorpus.current,
+                subject?.title || '',
+                subject?.summary || '',
+                chosen?.example || '',
+              ]) && (
+                <p role="alert">有连续文字和本次参考材料相同。核对引用和出处，再补上你自己的观察或判断。</p>
+              )}
+              {!s.free && subject && subject.source !== '自己的事' && (
+                <p>
+                  <b>观点</b>读者能看出哪一句是你的观察、判断或疑问吗？
+                </p>
+              )}
+              {stats.tips.map((t, i) => (
+                <p key={i}>
+                  <b>{['开头', '分段', '外链'][i]}</b>
+                  {t}
+                </p>
+              ))}
+            </section>
+            <div className="row actions">
+              <button className="text" onClick={() => patch({ step: 2 })}>
+                <PenLine />
+                再改一改
+              </button>
+              <button className="primary" onClick={copy}>
+                {copied === '已复制' ? <Check /> : <Copy />}
+                {copied || '复制推文'}
+              </button>
+            </div>
+            <div aria-live="polite">
+              {copied === '已复制' ? (
+                <div className="note row">
+                  已复制，去 X 粘贴后发布。
+                  <a href="https://x.com/compose/post" target="_blank" rel="noreferrer">
+                    打开 X <ExternalLink />
+                  </a>
+                </div>
+              ) : copied ? (
+                <div className="note">
+                  浏览器未允许复制，请选中下方正文复制。
+                  <textarea ref={fallback} readOnly value={draft} />
+                </div>
+              ) : null}
+            </div>
+          </>
+        )}
+        <footer>
+          <LockKeyhole />
+          {memory ? '本次内容仅在页面中暂存' : '草稿和文风仅保存在当前浏览器'}
+        </footer>
+      </main>
+    </>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
