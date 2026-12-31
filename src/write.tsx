@@ -1,3 +1,4 @@
+import { MindMap, Sources, linksIn } from './MindMap'
 import { useVisible } from './features'
 import { Shelf, Organize, FolderSelect } from './folders'
 import { item as itemSchema, validDate, folderOf, folders, destination, unfiled } from './data'
@@ -77,6 +78,7 @@ function Note({ i, location }: { i: Item; location?: string }) {
       </div>
       <strong>{i.q}</strong>
       <p className="raw">{i.text}</p>
+      <Sources text={i.text} />
       <Gallery images={i.images} />
       {tags(i).length > 0 && (
         <div className="row">
@@ -735,6 +737,50 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
 }
 export function Library({ guard, db, updateItems, start, say }: Props) {
   const show = useVisible()
+  const [mapping, mapOpen] = useState(false)
+  const [paste, setPaste] = useState('')
+  const [reading, read] = useState(false)
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
+  function collect(text: string) {
+    if (!linksIn(text).length) return say('请粘贴含 http 或 https 地址的文字')
+    const note = { ...blank(), text: text.trim(), q: '收藏链接' }
+    if (updateItems({ items: [note, ...db.items] })) {
+      if (paste === text) setPaste('')
+      enter(folder)
+      say('链接已收进灵感库，仅在本地保存')
+    }
+  }
+  async function clipboard() {
+    read(true)
+    try {
+      const clips = await navigator.clipboard.read()
+      if (!active.current) return
+      for (const clip of clips) {
+        const image = clip.types.find((t) => t.startsWith('image/'))
+        if (image) {
+          const file = new File([await clip.getType(image)], '截图.png', { type: image })
+          if (active.current) await uploads.add([file])
+          return
+        }
+        if (clip.types.includes('text/plain')) {
+          const text = await (await clip.getType('text/plain')).text()
+          if (active.current) collect(text)
+          return
+        }
+      }
+      say('未找到截图或链接')
+    } catch {
+      say('无法读取剪贴板，请手动粘贴链接或添加图片')
+    } finally {
+      read(false)
+    }
+  }
   const [folder, openFolder] = useState('')
   const [bulk, organize] = useState(false)
   function blank() {
@@ -971,6 +1017,39 @@ export function Library({ guard, db, updateItems, start, say }: Props) {
           记一条灵感
         </button>
       </div>
+      {!edit && (
+        <>
+          <div className="row mind-tools">
+            <button onClick={() => mapOpen(!mapping)} aria-expanded={mapping}>
+              <Network />
+              思维导图
+            </button>
+            <button disabled={reading || uploads.busy || !!paste} onClick={clipboard}>
+              {reading ? '正在读取…' : '导入剪贴板截图或链接'}
+            </button>
+            <input
+              className="grow"
+              aria-label="收藏链接"
+              placeholder="粘贴网址，可附一句说明"
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+            />
+            <button disabled={!paste.trim()} onClick={() => collect(paste)}>
+              收藏链接
+            </button>
+          </div>
+          {mapping && (
+            <MindMap
+              items={list.filter((i) => i.role === '素材')}
+              start={start}
+              edit={(i) => {
+                initial.current = i
+                change(i)
+              }}
+            />
+          )}
+        </>
+      )}
       {!!deletion.length && (
         <Modal label="删除灵感" className="folder-dialog" close={() => confirmNotes([])}>
           <h2>删除 {deletion.length} 条灵感？</h2>

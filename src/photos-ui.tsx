@@ -324,6 +324,7 @@ export function useImages(
   return {
     busy: busy || restoring || !!failed.length,
     processing: busy || restoring,
+    add,
     commit,
     has: !!photos.length,
     clear,

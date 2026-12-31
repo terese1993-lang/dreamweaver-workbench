@@ -36,9 +36,9 @@ export function area(f: Flow) {
 }
 export const desks = ['X 推文', '小说', '剧本', '商单制作']
 const entries = [
-  [PenLine, 0, '跟着问题写一条推文，也可以直接写正文。'],
+  [PenLine, 0, '四步写推文、推文设计，也可以直接写正文。'],
   [BookOpen, 6, '跟着人物的视角，从一个场景写起。'],
-  [Clapperboard, 7, '分集写作、拆分镜头或审读原稿。'],
+  [Clapperboard, 7, '分集、分镜、游戏剧本和自媒体提纲。'],
   [BriefcaseBusiness, -1, '导入 Brief，制作口播、分镜和文案。'],
 ] as const
 const tools = [
@@ -94,7 +94,7 @@ export function Setup({
         <div>
           <small>{initial ? '调整显示内容' : '首次设置'}</small>
           <h1>{initial ? '管理工作台' : '选出常用功能'}</h1>
-          <p>勾选常用功能，之后可以随时调整。</p>
+          <p>只显示你选的模块。以后点「管理功能」就能增减。</p>
           {!initial && !picked.length && (
             <button className="primary quick-tweet" onClick={() => finish(['tweet'], true)}>
               只写推文，直接开始 <ArrowRight />
@@ -141,11 +141,13 @@ export function Setup({
   )
 }
 export function Hub({
+  guide,
   manage,
   db,
   go,
   enter,
 }: {
+  guide: () => void
   manage: () => void
   db: State
   go: (page: number) => void
@@ -165,7 +167,7 @@ export function Hub({
           <h1>
             今天想做什么<span>？</span>
           </h1>
-          <p>从常用功能开始，或继续上次的进度。</p>
+          <p>从灵感库的思维导图找素材，或从一段聊天开始写。</p>
           <button className="manage-features" onClick={manage}>
             <Settings2 />
             管理功能
@@ -173,6 +175,18 @@ export function Hub({
         </div>
         <img src="./desk.svg" alt="" />
       </div>
+      {visible('tweet') && (
+        <button className="guided-start" onClick={guide}>
+          <span className="guide-emblem">
+            <PenLine />
+          </span>
+          <span>
+            <strong>四步写推文</strong>
+            <small>选写法、聊话题、写正文、预览复制</small>
+          </span>
+          <ArrowRight />
+        </button>
+      )}
       {!!count && (
         <div className="desk-grid" data-count={count}>
           {entries.map(([Icon, n, desc], k) => {

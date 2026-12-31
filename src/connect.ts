@@ -2,7 +2,7 @@ import { tags, clip, type Item } from './data'
 const stop = new Set(
   '今天 当时 觉得 我们 自己 一个 什么 怎么 如果 这个 那个 然后 还是 那么 之前 就是 时候 后来 已经'.split(' '),
 )
-function terms(text: string) {
+export function terms(text: string) {
   const words = new Set<string>()
   for (const term of text.toLowerCase().match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || []) {
     if (/^[a-z0-9]/.test(term)) words.add(term)

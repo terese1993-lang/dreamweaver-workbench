@@ -17,6 +17,19 @@ import {
   Sun,
   Moon,
 } from 'lucide-react'
+import workspaceCSS from './workspace.css?inline'
+import { Film } from './Film'
+import type { Palette } from '../lite/model'
+const FourSteps = lazy(() => import('../lite/main'))
+const guidedPage = 8
+const paletteKey = 'dreamweaver.public.palette'
+function loadPalette(): Palette {
+  try {
+    return localStorage.getItem(paletteKey) === 'song' ? 'song' : 'morandi'
+  } catch {
+    return 'morandi'
+  }
+}
 import { Recovery, download, jsonFile } from './recovery'
 import { Modal } from './photos-ui'
 import type { Leave } from './common'
@@ -29,15 +42,9 @@ const Rhythm = lazy(() => import('./track').then((m) => ({ default: m.Rhythm }))
 const Rules = lazy(() => import('./track').then((m) => ({ default: m.Rules })))
 import { AgentProvider, AgentButton } from './agent-ui'
 import { backupBlob, parseBackup, removePhotos, resumeCleanup } from './photos'
-import './style.css'
-import './features.css'
-import './folders.css'
 import { Hub, Setup, hubPage, briefPage, area } from './hub'
 import { Features, forPage, readFeatures, preferenceKey, writerFeature, type Feature } from './features'
 const Commercial = lazy(() => import('./commercial').then((m) => ({ default: m.Commercial })))
-import './studio.css'
-import './selector.css'
-import './guide.css'
 import { readGuide, watchGuide } from './guide-update'
 const labels = ['开始创作', '普通人的灵感库', '发前体检', '节奏与复盘', '算法规则库', '数据备份', '商单制作']
 const icons = [
@@ -70,6 +77,7 @@ function loadTheme(): 'light' | 'dark' {
   }
 }
 function App() {
+  const [palette, setPalette] = useState(loadPalette)
   const [chosen, choose] = useState(readFeatures)
   const [configuring, configure] = useState(!chosen)
   const visible = (k: Feature) => !!chosen?.includes(k)
@@ -82,6 +90,7 @@ function App() {
           (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'reload'
         ) {
           const last = sessionStorage.getItem('dwp.workspace')
+          if (last === String(guidedPage) && visible('tweet')) return guidedPage
           if (last && /^[0-6]$/.test(last) && visible(forPage(Number(last), db.flow.start)))
             return Number(last)
         }
@@ -124,13 +133,15 @@ function App() {
     }
   }, [menu])
   useEffect(() => {
+    document.documentElement.dataset.palette = palette
     document.documentElement.dataset.theme = theme
     try {
       localStorage.setItem(THEME_KEY, theme)
+      localStorage.setItem(paletteKey, palette)
     } catch {
       /* ignore */
     }
-  }, [theme])
+  }, [theme, palette])
   function say(s: string) {
     tell(s)
     clearTimeout(timer.current)
@@ -159,7 +170,7 @@ function App() {
     action()
   }
   function go(i: number) {
-    if (i !== hubPage && !visible(forPage(i, db.flow.start))) return
+    if (i !== hubPage && !visible(i === guidedPage ? 'tweet' : forPage(i, db.flow.start))) return
     if (i === page) {
       toggle(false)
       return
@@ -401,158 +412,237 @@ function App() {
       wait(false)
     }
   }
-  if (locked) return <Recovery raw={stored} />
+  if (locked)
+    return (
+      <>
+        <style>{workspaceCSS}</style>
+        <Recovery raw={stored} />
+      </>
+    )
+  const guided = page === guidedPage && !configuring && visible('tweet')
+  function transfer(draft: string) {
+    const state = latest.current
+    const history = state.flow.phase === 'home' ? state.history : [state.flow, ...state.history]
+    if (
+      !save(
+        { flow: { ...empty(), start: 0, phase: 'draft', freeFrom: 'draft', draft }, history },
+        false,
+        state,
+      )
+    )
+      return false
+    nav(0)
+    window.scrollTo(0, 0)
+    say('已复制到推文工作台，四步稿仍保留')
+    return true
+  }
+  function exitGuide(target: number) {
+    nav(target)
+    window.scrollTo(0, 0)
+  }
   return (
     <Features.Provider value={chosen ?? []}>
       <AgentProvider say={say}>
-        {!isHome && (
-          <aside className={menu ? 'on' : ''}>
-            <div className="brand">
-              <img src="./fox.svg" />
-              <div>
-                织梦者<small>创作工作台</small>
-              </div>
-            </div>
-            <small className="navLabel">当前工作台</small>
-            {(page === briefPage ? [briefPage, 2, 5] : labels.map((_, i) => i)).map((i) => {
-              if (!visible(forPage(i, db.flow.start))) return null
-              const name = labels[i]
-
-              if (i === briefPage && page !== briefPage && page !== 2) return null
-              if (page === 0 && writing !== 'X 推文' && i > 1 && i < 5) return null
-              const Icon = icons[i]
-              return (
-                <button key={name} className={page === i ? 'active' : ''} onClick={() => go(i)}>
-                  <Icon />
-                  {i === 0 ? writing + '工作台' : name}
-                  {i === 1 && <em>{db.items.length}</em>}
-                </button>
-              )
-            })}
-            <button className="choose-desk" onClick={() => go(hubPage)}>
-              <LayoutGrid />
-              切换工作台
-            </button>
-            <footer>
-              <div className="avatar">织</div>
-              <div>
-                我的工作台<small>保存在此浏览器</small>
-              </div>
-            </footer>
-          </aside>
-        )}
-        {menu && <div className="backdrop" onClick={() => toggle(false)} />}
-        <main className={isHome ? 'lobby' : ''} inert={menu}>
-          <header>
-            {isHome ? (
-              <div className="brand">
-                <img src="./fox.svg" alt="" />
-                <div>织梦者</div>
-              </div>
-            ) : (
-              <>
-                <button
-                  className="mobile"
-                  aria-expanded={menu}
-                  aria-label="目录"
-                  onClick={() => toggle(true)}
-                >
-                  <PanelLeft />
-                </button>
-                <button className="desk-return" onClick={() => go(hubPage)} aria-label="返回工作台选择">
-                  <LayoutGrid />
-                  <span>工作台</span>
-                </button>
-                <b>{page === 0 ? writing : page === briefPage ? '商单制作' : labels[page]}</b>
-              </>
-            )}
-            <span className="spacer" />
-            <span>
-              <CalendarDays />
-              {new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}
-            </span>
-            <span className={failure ? 'bad' : 'local'}>
-              <HardDrive />
-              {failure ? '本地保存异常' : '本地保存'}
-            </span>
-            {!configuring && visible('agent') && <AgentButton />}
-            <button
-              type="button"
-              className="theme-toggle"
-              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            >
-              {theme === 'dark' ? <Sun /> : <Moon />}
-              <span>{theme === 'dark' ? '浅色' : '深色'}</span>
-            </button>
-          </header>
-          <article key={rev} inert={!!conflict}>
-            <Suspense fallback={<p role="status">正在打开工作台…</p>}>
-              {failure && (
-                <div role="alert" className="save-error bad">
-                  {failure.message}
-                  <button onClick={failure.retry}>重试保存</button>
-                  <button
-                    onClick={async () => {
-                      try {
-                        download(await backupBlob(failure.attempt), '织梦者-未保存副本')
-                      } catch {
-                        download(jsonFile({ attempt: failure.attempt, current: db }), '织梦者-临时文字与索引')
-                      }
-                    }}
-                  >
-                    导出临时副本
-                  </button>
+        {guided ? (
+          <Suspense fallback={<p role="status">正在打开四步写作…</p>}>
+            <FourSteps
+              desk={{
+                palette,
+                dark: theme === 'dark',
+                voice: visible('voice'),
+                commerce: visible('commercial'),
+                appearance: (dark, p) => {
+                  setTheme(dark ? 'dark' : 'light')
+                  setPalette(p)
+                },
+                back: () => exitGuide(hubPage),
+                transfer,
+                openCommerce: () => (visible('commercial') ? exitGuide(briefPage) : switchSetup(true)),
+              }}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <style>{workspaceCSS}</style>
+            {!isHome && (
+              <aside className={menu ? 'on' : ''}>
+                <div className="brand">
+                  <img src="./fox.svg" />
+                  <div>
+                    织梦者<small>创作工作台</small>
+                  </div>
                 </div>
-              )}
-              {configuring ? (
-                <Setup initial={chosen} finish={commitPreferences} cancel={() => switchSetup(false)} />
-              ) : isHome ? (
-                <Hub db={db} go={go} enter={enter} manage={() => switchSetup(true)} />
-              ) : page === briefPage ? (
-                <Commercial {...props} />
-              ) : Page ? (
-                <Page {...props} />
-              ) : (
-                <>
-                  <h1>数据备份</h1>
-                  <section>
-                    <h2>
-                      {db.items.length} 条灵感 · {db.posts.length} 条发布记录
-                    </h2>
-                    <p>内容保存在当前浏览器和网址下。换电脑、换端口或清理浏览器前，先导出一份。</p>
-                    <p>
-                      备份包含商单原文和初稿、自留内容、压缩图片、答题进度、草稿、复盘与规则，不含 Agent
-                      配置和密钥。请妥善保管明文备份。
-                    </p>
-                    <div className="row">
-                      {working && <small role="status">正在处理备份，请留在此页…</small>}
-                      <button className="primary" disabled={working} onClick={backup}>
-                        <Download />
-                        导出 JSON
+                <small className="navLabel">当前工作台</small>
+                {(page === briefPage ? [briefPage, 2, 5] : labels.map((_, i) => i)).map((i) => {
+                  if (!visible(forPage(i, db.flow.start))) return null
+                  const name = labels[i]
+
+                  if (i === briefPage && page !== briefPage && page !== 2) return null
+                  if (page === 0 && writing !== 'X 推文' && i > 1 && i < 5) return null
+                  const Icon = icons[i]
+                  return (
+                    <button key={name} className={page === i ? 'active' : ''} onClick={() => go(i)}>
+                      <Icon />
+                      {i === 0 ? writing + '工作台' : name}
+                      {i === 1 && <em>{db.items.length}</em>}
+                    </button>
+                  )
+                })}
+                <button className="choose-desk" onClick={() => go(hubPage)}>
+                  <LayoutGrid />
+                  切换工作台
+                </button>
+                <footer>
+                  <div className="avatar">织</div>
+                  <div>
+                    我的工作台<small>保存在此浏览器</small>
+                  </div>
+                </footer>
+              </aside>
+            )}
+            {menu && <div className="backdrop" onClick={() => toggle(false)} />}
+            <main className={isHome ? 'lobby' : ''} inert={menu}>
+              <header>
+                {isHome ? (
+                  <div className="brand">
+                    <img src="./fox.svg" alt="" />
+                    <div>织梦者</div>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      className="mobile"
+                      aria-expanded={menu}
+                      aria-label="目录"
+                      onClick={() => toggle(true)}
+                    >
+                      <PanelLeft />
+                    </button>
+                    <button className="desk-return" onClick={() => go(hubPage)} aria-label="返回工作台选择">
+                      <LayoutGrid />
+                      <span>工作台</span>
+                    </button>
+                    <b>{page === 0 ? writing : page === briefPage ? '商单制作' : labels[page]}</b>
+                  </>
+                )}
+                <span className="spacer" />
+                <span>
+                  <CalendarDays />
+                  {new Date().toLocaleDateString('zh-CN', {
+                    month: 'long',
+                    day: 'numeric',
+                    weekday: 'short',
+                  })}
+                </span>
+                <span className={failure ? 'bad' : 'local'}>
+                  <HardDrive />
+                  {failure ? '本地保存异常' : '本地保存'}
+                </span>
+                <Film edition="full" />
+                <select
+                  className="full-palette"
+                  aria-label="切换配色"
+                  value={palette}
+                  onChange={(e) => setPalette(e.target.value as Palette)}
+                >
+                  <option value="morandi">莫兰迪</option>
+                  <option value="song">宋代美学</option>
+                </select>
+                {!configuring && visible('agent') && <AgentButton />}
+                <button
+                  type="button"
+                  className="theme-toggle"
+                  aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+                  onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                >
+                  {theme === 'dark' ? <Sun /> : <Moon />}
+                  <span>{theme === 'dark' ? '浅色' : '深色'}</span>
+                </button>
+              </header>
+              <article key={rev} inert={!!conflict}>
+                <Suspense fallback={<p role="status">正在打开工作台…</p>}>
+                  {failure && (
+                    <div role="alert" className="save-error bad">
+                      {failure.message}
+                      <button onClick={failure.retry}>重试保存</button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            download(await backupBlob(failure.attempt), '织梦者-未保存副本')
+                          } catch {
+                            download(
+                              jsonFile({ attempt: failure.attempt, current: db }),
+                              '织梦者-临时文字与索引',
+                            )
+                          }
+                        }}
+                      >
+                        导出临时副本
                       </button>
-                      <label className="btn">
-                        <Upload />
-                        导入 JSON
-                        <input
-                          type="file"
-                          hidden
-                          accept=".json"
-                          disabled={working}
-                          onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            if (file) restore(file)
-                            e.target.value = ''
-                          }}
-                        />
-                      </label>
                     </div>
-                  </section>
-                </>
-              )}
-            </Suspense>
-          </article>
-        </main>
+                  )}
+                  {!isHome && page === 0 && writing === 'X 推文' && (
+                    <button className="guide-link" onClick={() => go(guidedPage)}>
+                      <Feather />
+                      四步写推文 <small>选写法 · 找话题 · 写正文 · 预览复制</small>
+                    </button>
+                  )}
+                  {configuring ? (
+                    <Setup initial={chosen} finish={commitPreferences} cancel={() => switchSetup(false)} />
+                  ) : isHome ? (
+                    <Hub
+                      guide={() => go(guidedPage)}
+                      db={db}
+                      go={go}
+                      enter={enter}
+                      manage={() => switchSetup(true)}
+                    />
+                  ) : page === briefPage ? (
+                    <Commercial {...props} />
+                  ) : Page ? (
+                    <Page {...props} />
+                  ) : (
+                    <>
+                      <h1>数据备份</h1>
+                      <section>
+                        <h2>
+                          {db.items.length} 条灵感 · {db.posts.length} 条发布记录
+                        </h2>
+                        <p>内容保存在当前浏览器和网址下。换电脑、换端口或清理浏览器前，先导出一份。</p>
+                        <p>
+                          备份包含商单原文和初稿、自留内容、压缩图片、答题进度、工作台草稿、复盘与规则。四步写作和独立极简版的草稿与文风卡另存，未纳入备份。备份不含
+                          Agent 配置和密钥。请妥善保管明文备份。
+                        </p>
+                        <div className="row">
+                          {working && <small role="status">正在处理备份，请留在此页…</small>}
+                          <button className="primary" disabled={working} onClick={backup}>
+                            <Download />
+                            导出 JSON
+                          </button>
+                          <label className="btn">
+                            <Upload />
+                            导入 JSON
+                            <input
+                              type="file"
+                              hidden
+                              accept=".json"
+                              disabled={working}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0]
+                                if (file) restore(file)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </section>
+                    </>
+                  )}
+                </Suspense>
+              </article>
+            </main>
+          </>
+        )}
         {conflict && paused && (
           <div className="save-error">
             跨页版本冲突，写入暂停<button onClick={() => pause(false)}>核对版本</button>

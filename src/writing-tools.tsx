@@ -24,6 +24,12 @@ export function directions(start: number) {
   ]
 }
 
+const extraFormats = {
+  游戏剧本:
+    '节点编号 · 地点与时间\n触发条件、已有道具与角色关系\n玩家此刻的目标\n画面、动作与对白\n选项 A → 即时反馈、状态变化、跳转节点\n选项 B → 即时反馈、状态变化、跳转节点\n汇合条件、失败路径与后续影响',
+  自媒体提纲:
+    '标题方向与目标读者\n开场画面或问题\n第一段 · 我的经历与证据\n第二段 · 变化与转折\n第三段 · 读者能试的做法和限制\n结尾与互动问题\n配图、镜头和待核实出处',
+}
 export function ScriptPicker({ f, patch }: { f: Flow; patch: (change: Partial<Flow>) => void }) {
   return (
     <div className="row fields">
@@ -34,6 +40,22 @@ export function ScriptPicker({ f, patch }: { f: Flow; patch: (change: Partial<Fl
         set={(scriptMode) => patch({ scriptMode })}
       />
       <small>剧本指南</small>
+      <details className="extra-formats">
+        <summary>游戏剧本与自媒体提纲</summary>
+        <p>选一个模板追加到正文末尾，已有文字会保留。</p>
+        {Object.entries(extraFormats).map(([name, body]) => (
+          <button
+            key={name}
+            disabled={!!f.input.trim() && f.phase === 'ask'}
+            onClick={() =>
+              patch({ draft: [f.draft, name + '\n' + body].filter(Boolean).join('\n\n'), phase: 'draft' })
+            }
+          >
+            加入{name}模板
+          </button>
+        ))}
+        {f.input.trim() && f.phase === 'ask' && <p>先保存本题回答，再到正文加入模板。</p>}
+      </details>
     </div>
   )
 }

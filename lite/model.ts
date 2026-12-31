@@ -121,10 +121,10 @@ export function recover(raw: unknown, dark = false): State {
   return s
 }
 
-export function restore() {
+export function restore(storageKey = key) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches
   try {
-    const source = localStorage.getItem(key)
+    const source = localStorage.getItem(storageKey)
     const raw = source === null ? {} : JSON.parse(source)
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error()
     return { state: recover(raw, dark), source }

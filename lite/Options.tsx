@@ -25,12 +25,14 @@ const basics = [
 ] as const
 
 export function OptionsPage({
+  integrated,
   palette,
   setPalette,
   initial,
   save,
   cancel,
 }: {
+  integrated?: boolean
   palette: Palette
   setPalette: (p: Palette) => void
   initial?: Options
@@ -87,7 +89,7 @@ export function OptionsPage({
         <h2>按需添加</h2>
         <small>可多选，随时能改</small>
       </div>
-      <div className="panel options">{extras.map(row)}</div>
+      <div className="panel options">{extras.filter(([id]) => !integrated || id !== 'full').map(row)}</div>
       <details className="basics" open={!!initial}>
         <summary>
           基础功能{' '}
@@ -100,7 +102,11 @@ export function OptionsPage({
         </summary>
         <div className="panel options">{basics.map(row)}</div>
       </details>
-      {initial&&<button className="text" onClick={()=>change(standard)}>恢复默认功能</button>}
+      {initial && (
+        <button className="text" onClick={() => change(standard)}>
+          恢复默认功能
+        </button>
+      )}
       <div className="row actions">
         <button className="text" onClick={initial ? cancel : () => save(standard)}>
           {initial ? '取消' : '跳过，用默认设置'}

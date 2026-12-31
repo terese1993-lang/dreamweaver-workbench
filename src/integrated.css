@@ -1,0 +1,203 @@
+:root[data-palette='song'] {
+  --bg-canvas: #f5f1e4;
+  --bg-aside: #f0ecde;
+  --bg-header: #fbf8ecf5;
+  --bg-surface: #fffdf4;
+  --bg-input: #fffef9;
+  --bg-hover: #eee9d9;
+  --bg-subtle: #ebe6d5;
+  --bg-mint-card: #e6efea;
+  --ink: #213636;
+  --ink-secondary: #435753;
+  --gray: #53645f;
+  --ink-muted: #606c62;
+  --green: #24666e;
+  --green-hover: #18545b;
+  --on-primary: #fffdf4;
+  --mint: #d9eae6;
+  --mint-border: #aecac1;
+  --fox: #983f2c;
+  --fox-soft: #f2ded0;
+  --line: #d6cfba;
+  --line-strong: #c5baa1;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 10px;
+  --shadow-card: 0 0 0 1px var(--line);
+  --mist: 0.49;
+}
+:root[data-palette='song'][data-theme='dark'] {
+  --bg-canvas: #102628;
+  --bg-aside: #132a2b;
+  --bg-header: #192f30f5;
+  --bg-surface: #192f30;
+  --bg-input: #112324;
+  --bg-hover: #27403f;
+  --bg-subtle: #223a39;
+  --bg-mint-card: #1c3a3c;
+  --ink: #f5eedb;
+  --ink-secondary: #d1dfd8;
+  --gray: #b8cbc3;
+  --ink-muted: #a5b9b0;
+  --green: #92d4d4;
+  --green-hover: #bde5e3;
+  --on-primary: #102628;
+  --mint: #1d4349;
+  --mint-border: #405c59;
+  --fox: #ffb09a;
+  --fox-soft: #4d3430;
+  --line: #415754;
+  --line-strong: #526d69;
+  --mist: 0.61;
+}
+[data-palette='song'] :is(h1, h2, .brand, .desk strong, .guided-start strong) {
+  font-family: 'Songti SC', STSong, SimSun, serif;
+  letter-spacing: 0.04em;
+}
+[data-palette='song'] main:before {
+  position: fixed;
+  content: '';
+  inset: auto 0 0;
+  height: min(55vh, 33vw);
+  background: url(../lite/hills.svg) center bottom/100% 100% no-repeat;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--mist);
+}
+[data-palette='song'] header {
+  border-bottom: 3px double var(--line);
+}
+.full-palette {
+  width: auto;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 6px;
+  color: var(--green);
+}
+.guided-start,
+.guide-link {
+  width: 100%;
+  text-align: left;
+  margin: 0 0 18px;
+  padding: 14px 20px;
+  gap: 14px;
+  border: 1px solid var(--mint-border);
+  background: var(--mint);
+  color: var(--green);
+  display: flex;
+  justify-content: flex-start;
+  box-shadow: none;
+}
+.guided-start strong {
+  font-size: 18px;
+}
+.guided-start small,
+.guide-link small {
+  color: var(--ink-secondary);
+  font-weight: 400;
+}
+.guided-start small {
+  display: block;
+}
+.guided-start > svg {
+  margin-left: auto;
+}
+.guide-emblem {
+  display: grid;
+  place-items: center;
+  background: var(--green);
+  color: var(--on-primary);
+  border-radius: var(--r-md);
+  width: 44px;
+  height: 44px;
+}
+.guide-emblem svg {
+  width: 24px;
+  height: 24px;
+}
+.guide-link {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+@media (max-width: 1220px) {
+  header > span:not(.local, .bad, .spacer),
+  header .agent-toggle span {
+    display: none;
+  }
+  main header {
+    gap: 8px;
+    padding-inline: 2%;
+  }
+}
+@media (max-width: 910px) {
+  main header > span.local,
+  main header .theme-toggle span,
+  main header .desk-return span {
+    display: none;
+  }
+}
+@media (max-width: 660px) {
+  main header,
+  main.lobby header {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  main header button {
+    padding: 6px;
+    min-width: 36px;
+    min-height: 40px;
+  }
+  main header svg {
+    margin: 0;
+  }
+  main header b {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  main header .full-palette {
+    padding: 3px;
+    max-width: 86px;
+    font-size: 13px;
+  }
+  main header .spacer {
+    flex: 0;
+  }
+  main.lobby header .spacer {
+    flex: 1;
+  }
+  .guide-link small {
+    display: none;
+  }
+  .guided-start {
+    padding: 10px;
+    gap: 9px;
+  }
+  .guided-start small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  main:not(.lobby) header b {
+    display: none;
+  }
+  main:not(.lobby) header .spacer {
+    flex: 1;
+  }
+  main.lobby header .brand img {
+    display: none;
+  }
+}
+
+.hub .guided-start {
+  margin-top: 18px;
+}
+.extra-formats {
+  flex-basis: 100%;
+}
+.extra-formats button {
+  margin: 4px;
+}

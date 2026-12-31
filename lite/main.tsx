@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { createRoot } from 'react-dom/client'
+import { Film } from '../src/Film'
+import fourCSS from './four.css?inline'
 import {
   Palette as Paint,
   Moon,
@@ -34,7 +35,7 @@ import {
 } from 'lucide-react'
 import { readBrief } from '../src/import-brief'
 import fox from '../public/fox.svg'
-import desk from '../public/desk.svg'
+import deskArt from '../public/desk.svg'
 import {
   type Style,
   type Topic,
@@ -56,9 +57,17 @@ import { Chat, Angles, History, everydayQuestion } from './Guidance'
 import { Dictation } from './Dictation'
 import { OptionsPage, names } from './Options'
 import { palettes, standard, type Options, type Palette } from './model'
-import './style.css'
-import './palette.css'
-import './guidance.css'
+type Workspace = {
+  dark: boolean
+  palette: Palette
+  voice: boolean
+  commerce: boolean
+  appearance: (dark: boolean, palette: Palette) => void
+  back: () => void
+  transfer: (draft: string) => boolean
+  openCommerce: () => void
+}
+const guidedKey = 'dreamweaver.guided.v1'
 
 const steps = [
   [Feather, '选对标', '选写法', '选对标与文风'],
@@ -75,8 +84,8 @@ const smallDate = (s: string) =>
     minute: '2-digit',
     hour12: false,
   })
-async function read(path: string) {
-  const r = await fetch('./' + path + '.json', {
+async function read(path: string, base: string) {
+  const r = await fetch(base + path + '.json', {
     cache: 'no-store',
     credentials: 'omit',
     signal: AbortSignal.timeout(8500),
@@ -366,11 +375,13 @@ function Custom({
 }
 
 function Topics({
+  base,
   options,
   s,
   patch,
   pick,
 }: {
+  base: string
   options: Options
   s: State
   patch: (d: Partial<State>) => void
@@ -397,7 +408,7 @@ function Topics({
     if (!options.hot) return
     let ignore = false
     failed(false)
-    read('hot')
+    read('hot', base)
       .then((data) => {
         if (ignore) return
         const parsed = feed.parse(data)
@@ -555,7 +566,7 @@ function Topics({
   )
 }
 
-function Commerce({ close }: { close: () => void }) {
+function Commerce({ close, desk }: { close: () => void; desk?: Workspace }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
@@ -571,12 +582,20 @@ function Commerce({ close }: { close: () => void }) {
           <X />
         </button>
       </div>
-      <p className="muted">
-        打开完整工作台，在「管理功能」中勾选「商单制作」，即可导入 Brief。这里的草稿不会一并带过去。
-      </p>
-      <a className="primary wide" href="../" target="_blank" rel="noreferrer">
-        打开完整工作台 <ExternalLink />
-      </a>
+      {desk ? (
+        <button className="primary wide" onClick={desk.openCommerce}>
+          {desk.commerce ? '进入商单制作' : '去管理功能，开启商单制作'} <ArrowRight />
+        </button>
+      ) : (
+        <>
+          <p className="muted">
+            打开完整工作台，在「管理功能」中勾选「商单制作」，即可导入 Brief。这里的草稿不会一并带过去。
+          </p>
+          <a className="primary wide" href="../" target="_blank" rel="noreferrer">
+            打开完整工作台 <ExternalLink />
+          </a>
+        </>
+      )}
       <button className="wide reserved" disabled>
         一键发布商单 · 暂未开放
       </button>
@@ -584,9 +603,12 @@ function Commerce({ close }: { close: () => void }) {
   )
 }
 
-function App() {
+export default function FourSteps({ desk }: { desk?: Workspace }) {
+  const keyName = desk ? guidedKey : key
+  const base = desk ? './lite/' : './'
+  const [problem, report] = useState('')
   const corpus = useRef(new Map<string, string[]>())
-  const [loaded] = useState(restore)
+  const [loaded] = useState(() => restore(keyName))
   const lastSaved = useRef(loaded.source)
   const [s, set] = useState(loaded.state)
   const [historyOpen, openHistory] = useState(false)
@@ -596,10 +618,28 @@ function App() {
   const [adding, show] = useState<Style | true | false>(false)
   const [memory, warn] = useState(false)
   const [copied, status] = useState('')
-  const [configuring, configure] = useState(!s.options)
+  const [configuring, configure] = useState(!desk && !s.options)
   const [commercial, setCommercial] = useState(false)
-  const options = s.options ?? standard
-  const palette = s.palette ?? 'morandi'
+  const options =
+    s.options ?? (desk ? { ...standard, voice: desk.voice, checks: true, commerce: desk.commerce } : standard)
+  const palette = desk?.palette ?? s.palette ?? 'morandi'
+  const dark = desk?.dark ?? s.dark
+  function appearance(dark: boolean, palette: Palette) {
+    if (desk) desk.appearance(dark, palette)
+    else patch({ dark, palette })
+  }
+  function leave(action: () => void) {
+    if (!memory || confirm('这页有内容未保存，请先复制需要的文字。仍要离开吗？')) action()
+  }
+  useEffect(() => {
+    if (!memory) return
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [memory])
   function resetWork(archive: boolean) {
     if (
       archive &&
@@ -616,27 +656,30 @@ function App() {
   }
   const fallback = useRef<HTMLTextAreaElement>(null)
   function patch(d: Partial<State>) {
+    report('')
     if (['draft', 'idea', 'news', 'subject', 'chat', 'history'].some((k) => k in d)) rememberDraft(undefined)
     announce('')
     set((old) => ({ ...old, ...d }))
   }
   useEffect(() => {
-    read('styles')
+    read('styles', base)
       .then((data) => refresh(styles.parse(data)))
       .catch(() => {})
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light'
-    document.documentElement.dataset.palette = palette
+    if (!desk) {
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document.documentElement.dataset.palette = palette
+    }
     try {
-      if (lastSaved.current === undefined || localStorage.getItem(key) !== lastSaved.current) {
+      if (lastSaved.current === undefined || localStorage.getItem(keyName) !== lastSaved.current) {
         warn(true)
         return
       }
       // Opening a second tab must not rewrite the first tab's saved snapshot.
       if (s === loaded.state) return
       const data = JSON.stringify(s)
-      localStorage.setItem(key, data)
+      localStorage.setItem(keyName, data)
       lastSaved.current = data
       warn(false)
     } catch {
@@ -708,12 +751,21 @@ function App() {
   )
   return (
     <div className={'workbench stage' + (configuring ? 0 : step)}>
+      <style>{fourCSS}</style>
       <header>
         <div className="bar">
-          <div className="brand">
-            <img src={fox} alt="" />
-            织梦者 <em>发帖极简版</em>
-          </div>
+          {desk ? (
+            <button className="fromGuide" onClick={() => leave(desk.back)}>
+              <ArrowLeft />
+              工作台
+            </button>
+          ) : (
+            <div className="brand">
+              <img src={fox} alt="" />
+              织梦者 <em>发帖极简版</em>
+            </div>
+          )}
+          <Film edition={desk ? 'full' : 'lite'} />
           {!configuring && (
             <button aria-label="功能设置" className="settings" onClick={() => configure(true)}>
               <Settings2 />
@@ -725,7 +777,7 @@ function App() {
             <select
               aria-label="切换配色"
               value={palette}
-              onChange={(e) => patch({ palette: e.target.value as Palette })}
+              onChange={(e) => appearance(dark, e.target.value as Palette)}
             >
               {palettes.map((id) => (
                 <option key={id} value={id}>
@@ -737,18 +789,19 @@ function App() {
           </label>
           <button
             className="icon"
-            aria-label={s.dark ? '切换浅色' : '切换深色'}
-            onClick={() => patch({ dark: !s.dark })}
+            aria-label={dark ? '切换浅色' : '切换深色'}
+            onClick={() => appearance(!dark, palette)}
           >
-            {s.dark ? <Sun /> : <Moon />}
+            {dark ? <Sun /> : <Moon />}
           </button>
         </div>
       </header>
       {configuring ? (
         <OptionsPage
           palette={palette}
-          setPalette={(palette) => patch({ palette })}
-          initial={s.options}
+          integrated={!!desk}
+          setPalette={(p) => appearance(dark, p)}
+          initial={desk ? options : s.options}
           save={(options) => {
             patch({ options })
             configure(false)
@@ -834,7 +887,7 @@ function App() {
                       {skip}
                     </div>
                   </div>
-                  <img src={desk} alt="" />
+                  <img src={deskArt} alt="" />
                 </div>
                 {draft.trim() && (
                   <button className="resume" onClick={() => patch({ step: 2, free: s.free || !subject })}>
@@ -946,7 +999,7 @@ function App() {
                     ? '回答和补充都只保存在当前浏览器。'
                     : [chosen?.name, chosen?.hook, chosen?.pace, chosen?.tone].join(' · ')}
                 </small>
-                <Topics options={options} s={s} patch={patch} pick={pick} />
+                <Topics base={base} options={options} s={s} patch={patch} pick={pick} />
               </>
             )}
             {step === 2 && (
@@ -1078,6 +1131,20 @@ function App() {
                     {copied || '复制推文'}
                   </button>
                 </div>
+                {desk && (
+                  <>
+                    <button
+                      className="wide primary transfer"
+                      onClick={() => {
+                        if (!desk.transfer(draft)) report('未能存入工作台。请复制正文，再返回核对存储情况。')
+                      }}
+                    >
+                      送到推文工作台继续编辑 <ArrowRight />
+                    </button>
+                    <small>只复制正文，原工作台里正在写的稿件会保留在写作记录中。</small>
+                    {problem && <p role="alert">{problem}</p>}
+                  </>
+                )}
                 <div aria-live="polite">
                   {copied === '已复制' ? (
                     <div className="note row">
@@ -1119,7 +1186,7 @@ function App() {
                     商单
                   </button>
                 )}
-                {options.full && (
+                {!desk && options.full && (
                   <a href="../" target="_blank" rel="noreferrer">
                     <Layers />
                     完整工作台
@@ -1128,7 +1195,12 @@ function App() {
                 )}
               </div>
             )}
-            {commercial && <Commerce close={() => setCommercial(false)} />}
+            {commercial && (
+              <Commerce
+                desk={desk && { ...desk, openCommerce: () => leave(desk.openCommerce) }}
+                close={() => setCommercial(false)}
+              />
+            )}
             <footer>
               <LockKeyhole />
               {memory ? '本次内容仅在页面中暂存' : '草稿仅保存在当前浏览器'}
@@ -1139,5 +1211,3 @@ function App() {
     </div>
   )
 }
-
-createRoot(document.getElementById('root')!).render(<App />)

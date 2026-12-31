@@ -4,7 +4,7 @@
   "description": "本地优先的中文写作工作台，收集图文灵感、写推文与小说、拆解剧本分镜并在发布前逐段检查。",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/copy-guide.mjs",
+    "build": "tsc && vite build && node scripts/copy-guide.mjs && tsc -p lite && node scripts/build-lite.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
     "start": "node preview.mjs",

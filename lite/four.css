@@ -1,0 +1,61 @@
+@import './style.css';
+@import './palette.css';
+@import './guidance.css';
+
+.bar button.fromGuide {
+  margin-right: auto;
+  color: var(--primary);
+  font-size: 15px;
+  min-height: 44px;
+}
+.bar button.settings {
+  margin-left: 0;
+}
+.transfer {
+  margin-top: 16px;
+}
+@media (max-width: 700px) {
+  .bar button.settings span,
+  .bar .brand em {
+    display: none;
+  }
+  .bar button.settings {
+    width: 40px;
+    padding: 0;
+  }
+  .bar {
+    gap: 2px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 430px) {
+  .bar .brand img {
+    display: none;
+  }
+  .bar .brand {
+    font-size: 16px;
+  }
+  .bar .pickPalette select {
+    max-width: 90px;
+    padding-right: 17px;
+  }
+  .bar .pickPalette svg:last-child {
+    right: 2px;
+  }
+  .bar button.fromGuide {
+    gap: 1px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 350px) {
+  .bar button.fromGuide svg {
+    display: none;
+  }
+  .bar {
+    padding-inline: 3px;
+  }
+  .bar button.settings,
+  .bar button.icon {
+    width: 36px;
+  }
+}

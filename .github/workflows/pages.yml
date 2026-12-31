@@ -33,10 +33,6 @@ jobs:
             npm run setup:voice -- "$RUNNER_TEMP/model.onnx"
           }
       - run: npm run build
-      - name: Build standalone posting page
-        run: |
-          npx --no-install tsc -p lite
-          node scripts/build-lite.mjs
       - name: Refresh daily topics
         run: python3 scripts/collect-hot.py
       - uses: actions/upload-pages-artifact@v4

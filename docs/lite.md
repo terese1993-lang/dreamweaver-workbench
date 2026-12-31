@@ -32,7 +32,7 @@
 
 ## 维护
 
-- 使用项目的 Node.js 24 和 Python 3.11+。在仓库根目录执行 npm ci、npm test、npm run setup:voice、npm run build、npx tsc -p lite、node scripts/build-lite.mjs、python scripts/collect-hot.py。用 python -m http.server 4190 --bind 127.0.0.1 --directory dist 预览 /lite/。语音使用原站构建提供的 ../voice/，部署时保留两级目录。原项目的启动器仍只服务全功能版。
+- 使用项目的 Node.js 24 和 Python 3.11+。在仓库根目录执行 npm ci、npm test、npm run setup:voice、npm run build、python scripts/collect-hot.py。用 python -m http.server 4190 --bind 127.0.0.1 --directory dist 预览 /lite/。语音使用原站构建提供的 ../voice/，部署时保留两级目录。启动织梦者.cmd 同时提供 / 与 /lite/，包括支持进度拖动的影片。
 - 在 GitHub 上修改 lite/styles.json，保留 4 至 6 组，每组三个问题。部署后从站点同目录加载 JSON，失败时用打包的模板。已选中的文风随稿保留，重新选择可用新版。
 - GitHub Actions 的 Publish workbench 在 main 推送、手动运行和每日北京时间 07:17 定时触发。发布目录为 dist，独立页写入 dist/lite。采集近 24 小时的公开科技资讯和社区首页讨论，最多 12 条。时间是采集时间，来源不代表 X 趋势榜。定时任务可能延迟。
 - hot.json 只在构建产物中生成，不回写分支。部分来源不可用时采用其他来源。全部失败则停止部署，保留上次成功的站点。前端会标明超过一天的旧数据，读取失败时提供示例。

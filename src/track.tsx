@@ -461,6 +461,30 @@ export function Rules({ db, save, say }: Props) {
     [state, status] = useState(''),
     [busy, wait] = useState(false)
   const [sha, version] = useState('')
+  const dailyKey = 'dreamweaver.rules.daily'
+  const [daily, enable] = useState(() => {
+    try {
+      return localStorage.getItem(dailyKey) === 'on'
+    } catch {
+      return false
+    }
+  })
+  const [last, checked] = useState(() => {
+    try {
+      return localStorage.getItem(dailyKey + '.last') || ''
+    } catch {
+      return ''
+    }
+  })
+  useEffect(() => {
+    if (!daily) return
+    function refresh() {
+      if (!document.hidden && !busy && !next && !state && last !== day()) void check()
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [daily, busy, next, state, last])
   const [technical, showFields] = useState(false)
   const sourceSHA = db.source.match(/^GitHub · ([a-f0-9]{40}) ·/)?.[1]
   const sourceRoot = sourceSHA ? root + sourceSHA + '/' : repo
@@ -505,7 +529,19 @@ export function Rules({ db, save, say }: Props) {
           return r.text()
         }),
       )
-      preview(parseRules(w, p))
+      const parsed = parseRules(w, p)
+      preview(parsed)
+      if (Object.keys({ ...db.weights, ...parsed }).every((k) => db.weights[k] === parsed[k])) {
+        checked(day())
+        try {
+          localStorage.setItem(dailyKey + '.last', day())
+        } catch {}
+      } else {
+        checked('')
+        try {
+          localStorage.removeItem(dailyKey + '.last')
+        } catch {}
+      }
       status('已核对字段 · ' + sha.slice(0, 12))
     } catch (e) {
       status(
@@ -546,6 +582,26 @@ export function Rules({ db, save, say }: Props) {
           <button disabled={busy} onClick={check}>
             <RefreshCw />从 GitHub 检查更新
           </button>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={daily}
+              onChange={(e) => {
+                const value = e.target.checked
+                enable(value)
+                try {
+                  localStorage.setItem(dailyKey, value ? 'on' : 'off')
+                } catch {
+                  say('偏好仅在本页生效')
+                }
+              }}
+            />
+            每天首次打开规则库时检查 GitHub 公开代码
+          </label>
+          <small>
+            只读取公开文件，差异需手动确认。{last === day() ? '今天已核对一致。' : ''}
+            平台实际线上参数可能不同。
+          </small>
           <p role="status">
             {state}
             {next ? ' · ' + diff.length + ' 项差异' : ''}
