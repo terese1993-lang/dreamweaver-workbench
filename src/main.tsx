@@ -18,7 +18,6 @@ import {
   Moon,
 } from 'lucide-react'
 import workspaceCSS from './workspace.css?inline'
-import { Film } from './Film'
 import type { Palette } from '../lite/model'
 const FourSteps = lazy(() => import('../lite/main'))
 const guidedPage = 8
@@ -538,7 +537,6 @@ function App() {
                   <HardDrive />
                   {failure ? '本地保存异常' : '本地保存'}
                 </span>
-                <Film edition="full" />
                 <select
                   className="full-palette"
                   aria-label="切换配色"

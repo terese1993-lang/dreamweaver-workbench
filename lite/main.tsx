@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react'
-import { Film } from '../src/Film'
 import fourCSS from './four.css?inline'
 import {
   Palette as Paint,
@@ -765,7 +764,6 @@ export default function FourSteps({ desk }: { desk?: Workspace }) {
               织梦者 <em>发帖极简版</em>
             </div>
           )}
-          <Film edition={desk ? 'full' : 'lite'} />
           {!configuring && (
             <button aria-label="功能设置" className="settings" onClick={() => configure(true)}>
               <Settings2 />

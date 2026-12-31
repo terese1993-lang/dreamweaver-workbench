@@ -31,16 +31,17 @@ try {
     const click = async (name) => tap(btn(name))
     const db = () => p.evaluate(() => JSON.parse(localStorage['dreamweaver.public.v1']))
     const back = () => click('返回工作台选择')
-    let films = 0
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('request', (r) => {
-      if (r.url().includes('.mp4')) films++
+      if (r.url().includes('.mp4')) errors.push('Unexpected video request: ' + r.url())
     })
     p.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.status() + r.url())
     })
     async function shot(name) {
       await p.waitForTimeout(310)
+      assert.equal(await p.locator('video, .film-open, .film-player').count(), 0)
+      assert.equal(await btn('影片介绍').count(), 0)
       const w = await p.evaluate(() =>
         Math.max(
           document.documentElement.scrollWidth,
@@ -55,11 +56,9 @@ try {
     try {
       for (const ver of ['full', 'lite']) {
         const lite = ver === 'lite'
-        const before = films
         await p.goto(url + (lite ? 'lite/' : ''))
-        await btn('影片介绍').waitFor()
+        await field('切换配色').waitFor()
         await shot(ver + '-start')
-        assert.equal(films, before)
         await field('切换配色').selectOption('song')
         await click(lite ? '切换深色' : '切换到深色模式')
         await p.reload()
@@ -68,39 +67,6 @@ try {
             document.documentElement.dataset.palette === 'song' &&
             document.documentElement.dataset.theme === 'dark',
         )
-        const now = Date.now()
-        await click('影片介绍')
-        const video = p.locator('video')
-        await p.waitForFunction(() => document.querySelector('video')?.readyState >= 2)
-        const meta = await video.evaluate((v) => [
-          v.duration,
-          v.videoWidth,
-          v.videoHeight,
-          v.controls,
-          v.currentSrc,
-        ])
-        console.log(width, ver, 'first frame', Date.now() - now, 'ms', meta)
-        assert(meta[4].endsWith('/films/' + ver + '.mp4') && meta[3] && meta[1] === 1280 && meta[2] === 720)
-        assert(Math.abs(meta[0] - (lite ? 43.3 : 94.53)) < 0.12)
-        await tap(p.locator('.film-chapters button').first())
-        await p.waitForFunction(() => document.querySelector('video').currentTime > 0.2)
-        await video.evaluate((v) => v.pause())
-        const chapter = lite ? 7 : 30
-        await tap(p.locator('.film-chapters button').nth(lite ? 1 : 2))
-        await p.waitForFunction((t) => document.querySelector('video').currentTime >= t + 0.1, chapter)
-        await video.evaluate((v) => {
-          v.pause()
-          v.currentTime += 2.1
-        })
-        await p.waitForFunction(() => !document.querySelector('video').seeking)
-        assert(
-          await video.evaluate(
-            (v) => v.paused && v.seekable.length > 0 && v.getVideoPlaybackQuality().totalVideoFrames > 0,
-          ),
-        )
-        await shot(ver + '-film')
-        await click('关闭影片')
-        assert.equal(await video.count(), 0)
         await click(lite ? '切换浅色' : '切换到浅色模式')
         if (lite) {
           await click('跳过，用默认设置')
@@ -214,16 +180,6 @@ try {
       assert.equal(await field('推文正文').inputValue(), '全功能版正文')
       await click('选对标')
       await shot('guided')
-      if (!live && width === 390) {
-        await p.route('**/films/*.mp4', (r) => r.abort())
-        await click('影片介绍')
-        await p.locator('.film-error').waitFor()
-        await p.unroute('**/films/*.mp4')
-        await click('重新加载')
-        await p.waitForFunction(() => document.querySelector('video')?.readyState >= 2)
-        await p.keyboard.press('Escape')
-        await p.locator('video').waitFor({ state: 'detached' })
-      }
       console.log(width, 'OK')
     } catch (e) {
       if (out) await p.screenshot({ path: out + '/error.png' })

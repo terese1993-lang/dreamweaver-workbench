@@ -33,9 +33,9 @@
 - **节奏与复盘** 可手动记下时间、曝光、引用和收藏。空白与零分开统计，近 90 天总量单独填写。可用独立配置的 Grok 分析已填数据。工作台不会登录 X、自动发帖或评论。
 - **接入我的 Agent** 支持手动复制任务包，也可配置 DeepSeek、OpenAI、OpenRouter、Grok、本地 Ollama 或兼容 Chat Completions 的服务。建议卡供查看、复制，模型返回的内容不会自动覆盖正文。
 
-## 新手入口与影片
+## 新手入口
 
-打开 [全功能版](https://terese1993-lang.github.io/dreamweaver-workbench/) 或 [发帖极简版](https://terese1993-lang.github.io/dreamweaver-workbench/lite/)，在顶部点「影片介绍」。两段录屏各有中文配音、字幕、章节和原生播放控制，点开后才加载。语音解说由本机 MeloTTS 合成。也可以直接看 [全功能版演示](public/films/full.mp4) 和 [极简版演示](public/films/lite.mp4)。
+打开 [全功能版](https://terese1993-lang.github.io/dreamweaver-workbench/) 或 [发帖极简版](https://terese1993-lang.github.io/dreamweaver-workbench/lite/)，首次使用时按需选择功能。
 
 - 在全功能版勾选「X 推文」，从首页或推文工作台点「四步写推文」。从文风或日常聊天开始，跟着提示写正文，预览时可复制到推文工作台继续编辑。只带入正文，原工作台里的稿件存到写作记录。按需在四步页面单独设置语音、文风、热点、检查和商单入口。商单制作可以解析需求，可选 Agent 制作，发送前需要核对。未接入自动发帖。
 - 灵感库支持截图与链接。使用「导入剪贴板截图或链接」需要浏览器授权，图片确认保存后入库。也可粘贴网址或手动选择图片。「思维导图」按筛选范围和文字、标签、域名关联，点分支查看图文，勾选一至三条带回写作。不会抓取链接或识别图片中的文字，建议写一句说明。没有共同词时会注明同类、同日或其他素材。

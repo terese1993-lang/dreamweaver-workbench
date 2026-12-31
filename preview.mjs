@@ -1,5 +1,3 @@
-import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -20,24 +18,6 @@ export function server() {
   return createServer(async (req, res) => {
     const path = req.url.split('?')[0].replace(/^(\/(?:lite\/)?)$/, '$1index.html')
     try {
-      if (/^\/films\/(full|lite)\.mp4$/.test(path)) {
-        const file = new URL('./dist' + path, import.meta.url)
-        const { size } = await stat(file)
-        const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
-        const start = range ? Number(range[1]) : 0
-        const end = Math.min(size - 1, range?.[2] ? Number(range[2]) : size - 1)
-        if (start > end) return res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end()
-        res.writeHead(range ? 206 : 200, {
-          'Content-Type': 'video/mp4',
-          'Accept-Ranges': 'bytes',
-          'Content-Length': end - start + 1,
-          ...(range ? { 'Content-Range': 'bytes ' + start + '-' + end + '/' + size } : {}),
-        })
-        if (req.method === 'HEAD') return res.end()
-        const stream = createReadStream(file, { start, end })
-        res.on('close', () => stream.destroy())
-        return stream.on('error', () => res.destroy()).pipe(res)
-      }
       if (
         !/^\/(lite\/(index\.html|styles\.json|hot\.json)|index\.html|guide\.json|THIRD_PARTY_NOTICES\.txt|desk\.svg|fox\.svg|(?:lite\/)?assets\/(?:recognize\.worker-)?[a-zA-Z0-9_.-]+\.(css|js|mjs|wasm|svg)|voice\/(model\.int8\.onnx|capture\.js|tokens\.txt|NOTICE\.txt|LICENSE|ONNX-LICENSE\.txt))$/.test(
           path,
