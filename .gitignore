@@ -42,3 +42,5 @@ Thumbs.db
 .idea/
 .vscode/
 织梦者-*.json
+
+.weaver-local/

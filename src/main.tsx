@@ -1,3 +1,4 @@
+import { Distribution } from './Distribution'
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -546,6 +547,7 @@ function App() {
                   <option value="morandi">莫兰迪</option>
                   <option value="song">宋代美学</option>
                 </select>
+                {!configuring && <Distribution draft={page === 2 ? db.review : page === briefPage ? db.commerce?.current.pack?.post || '' : db.flow.draft} />}
                 {!configuring && visible('agent') && <AgentButton />}
                 <button
                   type="button"

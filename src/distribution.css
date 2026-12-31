@@ -1,0 +1,456 @@
+button.dw-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: inherit;
+  white-space: nowrap;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  flex: none;
+}
+.dw-launch svg {
+  width: 17px;
+  height: 17px;
+}
+header .dw-launch span {
+  color: inherit;
+}
+.bar .dw-launch {
+  margin-left: auto;
+}
+.bar .dw-launch + .settings {
+  margin-left: 0;
+}
+dialog.dw-dist {
+  --dp: #fffefa;
+  --ds: #f4f4f0;
+  --di: #253537;
+  --dt: #5b686b;
+  --dl: #dddfdb;
+  --da: #335f58;
+  --dm: #e5f0eb;
+  --dw: #945025;
+  --dh: #686f73;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--dl);
+  background: var(--dp);
+  color: var(--di);
+  width: min(920px, 96vw);
+  max-width: none;
+  max-height: none;
+  height: min(820px, 94dvh);
+  border-radius: 22px;
+  margin: auto;
+  box-shadow: 0 24px 100px #101b2544;
+  font:
+    14px/1.5 'Microsoft YaHei',
+    sans-serif;
+  overflow: hidden;
+  text-align: left;
+  letter-spacing: normal;
+}
+[data-theme='dark'] dialog.dw-dist {
+  --dp: #22272a;
+  --ds: #1b2023;
+  --di: #eef4f1;
+  --dt: #b3c3bf;
+  --dl: #414a4b;
+  --da: #94d7c3;
+  --dm: #273d38;
+  --dw: #efb17f;
+}
+dialog.dw-dist[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dw-dist::backdrop {
+  background: #15232773;
+  backdrop-filter: blur(4px);
+}
+.dw-dist * {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dw-dist button,
+.dw-dist input,
+.dw-dist textarea {
+  margin: 0;
+  font: inherit;
+  box-shadow: none;
+  color: inherit;
+  background: var(--dp);
+  border: 1px solid var(--dl);
+  border-radius: 9px;
+  padding: 8px 11px;
+  line-height: 1.55;
+  height: auto;
+  min-height: 0;
+  width: auto;
+}
+.dw-dist button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--da);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.dw-dist button:hover {
+  background: var(--dm);
+  transform: none;
+}
+.dw-dist button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.dw-dist svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.dw-dist .dd-top,
+.dd-brand,
+.dd-tabs,
+.dd-line,
+.dd-channel > div,
+.dd-bottom,
+.dd-files,
+.dd-note,
+.dd-job > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dd-top {
+  padding: 20px 26px 8px;
+}
+.dd-brand {
+  font-size: 21px;
+  font-weight: 700;
+  margin-right: auto;
+}
+.dd-brand svg {
+  width: 23px;
+  height: 23px;
+  color: var(--da);
+}
+.dw-dist .dd-status[data-on='true'] {
+  background: var(--dm);
+  border: 0;
+}
+.dd-tabs {
+  padding: 0 24px;
+  gap: 20px;
+  border-bottom: 1px solid var(--dl);
+}
+.dd-tabs button {
+  border: none;
+  background: none;
+  color: var(--dt);
+  font-size: 15px;
+  border-radius: 0;
+  padding: 12px 3px;
+  border-bottom: 3px solid transparent;
+}
+.dd-tabs button[aria-pressed='true'] {
+  border-color: var(--da);
+  color: var(--da);
+}
+.dd-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  background: var(--ds);
+  padding: 20px 26px;
+}
+.dd-grid {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: 22px;
+}
+.dd-side,
+.dd-work,
+.dd-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dd-line,
+.dd-bottom {
+  justify-content: space-between;
+}
+.dd-line strong {
+  font-size: 16px;
+}
+.dd-line button,
+.dd-channel button,
+.dd-files button {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+}
+.dd-channel,
+.dd-work,
+.dd-job,
+.dd-source {
+  padding: 14px 17px;
+  border-radius: 15px;
+  background: var(--dp);
+  border: 1px solid var(--dl);
+}
+.dd-channel[data-active='true'] {
+  background: var(--dm);
+  border-color: var(--da);
+}
+.dd-channel > div:first-child button {
+  font-size: 16px;
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--di);
+  gap: 10px;
+}
+.dd-channel i {
+  display: grid;
+  place-items: center;
+  font: 700 15px/1 sans-serif;
+  background: #20222a;
+  color: white;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+i.dd-xhs {
+  background: #cb3a51;
+}
+i.dd-dy {
+  text-shadow:
+    -2px 0 #00d6d6,
+    2px 0 #ea376a;
+}
+i.dd-zh {
+  background: #2868d3;
+}
+.dd-channel input {
+  width: 17px;
+  height: 17px;
+  accent-color: #39685b;
+  cursor: pointer;
+}
+.dw-dist small,
+.dw-dist p {
+  display: block;
+  font-size: 13px;
+  color: var(--dt);
+  margin: 0;
+  line-height: 1.55;
+}
+.dd-channel small {
+  margin: 5px 0 0;
+}
+.dd-channel > div:last-child {
+  gap: 20px;
+}
+.dw-dist [data-state='online'],
+.dw-dist [data-state='ready'] {
+  color: var(--da);
+}
+.dw-dist [data-state='login'],
+.dw-dist [data-state='verify'],
+.dw-dist [data-state='error'] {
+  color: var(--dw);
+}
+.dd-work {
+  padding: 17px 22px;
+  gap: 9px;
+}
+.dd-work label {
+  display: block;
+  color: var(--dt);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dw-dist input:not([type='checkbox']),
+.dw-dist textarea {
+  display: block;
+  width: 100%;
+  color: var(--di);
+  font-size: 15px;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.dw-dist textarea {
+  resize: vertical;
+  min-height: 88px;
+  line-height: 1.75;
+}
+.dw-dist .dd-body {
+  height: 160px;
+}
+.dd-files label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--da);
+  cursor: pointer;
+  border: 1px dashed var(--da);
+  padding: 7px;
+  border-radius: 9px;
+  position: relative;
+  overflow: hidden;
+}
+.dd-files input[type='file'] {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.dd-note,
+.dd-source {
+  background: var(--dm);
+  color: var(--da);
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.dd-source textarea {
+  margin-bottom: 8px;
+}
+.dd-bottom {
+  border-top: 1px solid var(--dl);
+  padding: 14px 26px;
+  color: var(--dt);
+  font-size: 13px;
+}
+.dw-dist .dd-primary {
+  background: #325f56;
+  color: white;
+  padding: 11px 17px;
+  font-size: 15px;
+  border: none;
+  flex: none;
+}
+.dd-history {
+  max-width: 720px;
+  margin: auto;
+}
+.dd-job > div {
+  flex-wrap: wrap;
+  margin: 5px 0;
+}
+.dd-job b {
+  margin-left: auto;
+}
+.dd-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 70px 0;
+  color: var(--dt);
+}
+@media (max-width: 1050px) {
+  header .dw-launch span {
+    display: none;
+  }
+  button.dw-launch {
+    padding: 6px;
+    border: 0;
+  }
+}
+@media (max-width: 700px) {
+  dialog.dw-dist {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .dd-top,
+  .dd-bottom,
+  .dd-scroll {
+    padding: 12px;
+  }
+  .dd-top {
+    gap: 5px;
+  }
+  .dd-brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .dd-tabs {
+    padding: 0 12px;
+  }
+  .dd-tabs button {
+    font-size: 14px;
+  }
+  .dd-grid {
+    display: block;
+  }
+  .dd-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .dd-side .dd-line {
+    grid-column: 1/-1;
+  }
+  .dd-channel {
+    padding: 6px 9px;
+  }
+  .dd-channel > div:first-child button {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .dd-channel small {
+    margin: 0;
+    font-size: 12px;
+  }
+  .dd-channel > div {
+    gap: 6px;
+  }
+  .dd-work {
+    padding: 12px;
+  }
+  .dd-bottom {
+    font-size: 12px;
+  }
+  .dd-top button {
+    padding: 6px;
+  }
+  .dd-bottom .dd-primary {
+    font-size: 14px;
+    padding: 10px;
+  }
+  .dd-files,
+  .dd-job > div {
+    flex-wrap: wrap;
+  }
+  .dw-dist .dd-body {
+    height: 138px;
+  }
+}
+@media (max-width: 480px) {
+  header:has(.dw-launch) {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  header .bar:has(.dw-launch) {
+    gap: 2px;
+    padding-inline: 4px;
+    width: 100%;
+  }
+  header:has(.dw-launch) .local,
+  header:has(.dw-launch) .settings span,
+  header:has(.dw-launch) .bar em {
+    display: none;
+  }
+}

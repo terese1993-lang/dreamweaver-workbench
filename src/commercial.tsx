@@ -1,3 +1,4 @@
+import { DistributeDraft } from './Distribution'
 import { useVisible } from './features'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
@@ -447,6 +448,7 @@ export function Commercial({ db, save, go, say }: Props) {
                 />
                 <div className="row">
                   <CopyButton text={pack[tab]} title="复制当前稿" />
+                  {tab === 'post' && <DistributeDraft />}
                   <button onClick={() => download(pack[tab], savedName + '-' + outputs[tab] + '.txt')}>
                     <Download />
                     导出 TXT

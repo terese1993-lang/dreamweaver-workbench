@@ -1,3 +1,4 @@
+import { startBridge } from './bridge/server.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -32,6 +33,10 @@ export function server() {
       })
       res.end(data)
     } catch {
+      if (path === '/lite/hot.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        return res.end('null')
+      }
       res.writeHead(404)
       res.end()
     }
@@ -100,6 +105,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     }, 60000).unref()
   }
   web.listen(port, '127.0.0.1', () => {
+    if (!process.argv.includes('--check')) startBridge(web)
     console.log(url + '   Ctrl+C to stop.')
     if (process.argv.includes('--check')) {
       verify()

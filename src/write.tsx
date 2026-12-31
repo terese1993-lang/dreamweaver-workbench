@@ -1,3 +1,4 @@
+import { DistributeDraft } from './Distribution'
 import { MindMap, Sources, linksIn } from './MindMap'
 import { useVisible } from './features'
 import { Shelf, Organize, FolderSelect } from './folders'
@@ -475,6 +476,7 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
               返回修改
             </button>
             <CopyButton text={f.draft} title="复制推文" primary />
+            <DistributeDraft />
             {toCheck}
           </div>
         </section>
@@ -605,6 +607,7 @@ export function Write({ guard, db, save, start, say, go, updateItems }: Props) {
                     </button>
                   )}
                   <CopyButton text={f.draft} />
+                  <DistributeDraft />
                   {toCheck}
                 </div>
                 {!free && (

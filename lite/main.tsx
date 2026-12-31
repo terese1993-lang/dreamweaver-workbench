@@ -1,3 +1,4 @@
+import { Distribution, DistributeDraft } from '../src/Distribution'
 import { useState, useEffect, useRef } from 'react'
 import fourCSS from './four.css?inline'
 import {
@@ -595,9 +596,7 @@ function Commerce({ close, desk }: { close: () => void; desk?: Workspace }) {
           </a>
         </>
       )}
-      <button className="wide reserved" disabled>
-        一键发布商单 · 暂未开放
-      </button>
+      <p>在完整工作台生成发布文案后，进入发布中心分发。</p>
     </dialog>
   )
 }
@@ -764,6 +763,7 @@ export default function FourSteps({ desk }: { desk?: Workspace }) {
               织梦者 <em>发帖极简版</em>
             </div>
           )}
+          {!configuring && <Distribution draft={draft} />}
           {!configuring && (
             <button aria-label="功能设置" className="settings" onClick={() => configure(true)}>
               <Settings2 />
@@ -1129,6 +1129,7 @@ export default function FourSteps({ desk }: { desk?: Workspace }) {
                     {copied || '复制推文'}
                   </button>
                 </div>
+                <DistributeDraft />
                 {desk && (
                   <>
                     <button

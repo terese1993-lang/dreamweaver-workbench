@@ -15,7 +15,7 @@ import { palettes, standard, type Options, type Palette } from './model'
 export const names = { morandi: '莫兰迪', song: '宋代美学' }
 const extras = [
   ['checks', ClipboardCheck, '进阶发前检查', '检查开头、分段和外链'],
-  ['commerce', BriefcaseBusiness, '商单', '商单制作入口，预留一键发布'],
+  ['commerce', BriefcaseBusiness, '商单', '商单制作入口，支持文案分发'],
   ['full', Layers, '完整工作台', '打开小说、剧本、灵感库等工具'],
 ] as const
 const basics = [
