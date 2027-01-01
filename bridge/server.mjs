@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs'
+import { createReadStream, createWriteStream, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -92,8 +92,19 @@ export function service(root, driver = browser(root)) {
         return reply({ revoked: true })
       }
       manager ??= queue(root, driver)
+      if (data.op === 'asset') {
+        const path = manager.asset(data.id, data.key)
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        })
+        await pipeline(createReadStream(path), res)
+        return
+      }
       return reply(await manager.action(data))
     } catch (e) {
+      if (res.headersSent) return res.destroy()
       reply({
         error: /^[\u4e00-\u9fff]/.test(e.message) ? e.message : '读取或写入失败，请检查本机目录与请求格式',
       })

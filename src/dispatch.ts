@@ -2,7 +2,7 @@ export const channels = {
   x: { name: 'X', limit: 0, tip: '短帖 · 标题可留空，超长请自行精简' },
   xhs: { name: '小红书', limit: 20, tip: '笔记 · 选图片或一个视频，标题建议 20 字以内' },
   dy: { name: '抖音', limit: 30, tip: '作品描述 · 选一个视频或一组图片' },
-  zh: { name: '知乎', limit: 100, tip: '专栏文章 · 图片插入正文，话题以文末文字保留' },
+  zh: { name: '知乎', limit: 100, tip: '专栏文章 · 分发时手动添加图片和话题' },
 }
 export type Platform = keyof typeof channels
 export const ids = Object.keys(channels) as Platform[]
@@ -46,7 +46,7 @@ export function mediaIssue(p: Platform, types: string[]) {
   const videos = types.filter((t) => t.startsWith('video/')).length
   if (videos && (types.length !== 1 || p === 'zh'))
     return p === 'zh' ? '知乎文章请选图片，视频请到站内添加' : '请单选一个视频，或只选图片'
-  if ((p === 'xhs' || p === 'dy') && !types.length) return '请先添加图片或视频'
-  if (types.length > (p === 'x' ? 4 : 9)) return '图片超出本桥单次上限（X 4 张，其他平台 9 张）'
+  if ((p === 'xhs' || p === 'dy') && !types.length) return '可先存文字，分发前请补图片或视频'
+  if (types.length > (p === 'x' ? 4 : 9)) return '建议控制图片数量（X 4 张，其他平台 9 张）'
   return ''
 }

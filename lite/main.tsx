@@ -596,7 +596,7 @@ function Commerce({ close, desk }: { close: () => void; desk?: Workspace }) {
           </a>
         </>
       )}
-      <p>在完整工作台生成发布文案后，进入发布中心分发。</p>
+      <p>在完整工作台生成发布文案后，可预存草稿并设置分发提醒。</p>
     </dialog>
   )
 }
@@ -1147,10 +1147,7 @@ export default function FourSteps({ desk }: { desk?: Workspace }) {
                 <div aria-live="polite">
                   {copied === '已复制' ? (
                     <div className="note row">
-                      已复制，去 X 粘贴后发布。
-                      <a href="https://x.com/compose/post" target="_blank" rel="noreferrer">
-                        打开 X <ExternalLink />
-                      </a>
+                      已复制。需要稍后分发，可点「预存草稿」设置提醒。
                     </div>
                   ) : copied ? (
                     <div className="note">

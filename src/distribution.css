@@ -454,3 +454,116 @@ i.dd-zh {
     display: none;
   }
 }
+.dd-schedule,
+.dd-schedule label,
+.dd-when label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dd-schedule {
+  background: var(--dm);
+  padding: 10px 26px;
+  color: var(--da);
+}
+.dd-schedule label,
+.dd-when label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.dw-dist .dd-schedule input[type='datetime-local'],
+.dw-dist .dd-when input[type='datetime-local'] {
+  margin: 0;
+  width: 215px;
+  max-width: 100%;
+  font-size: 14px;
+  min-height: 37px;
+  padding: 6px 8px;
+}
+.dd-when {
+  padding: 8px 0;
+}
+.dd-job[data-due='true'] {
+  border: 2px solid var(--dw);
+}
+.dd-job[data-due='true'] b {
+  color: var(--dw);
+}
+.dd-job p.dd-copy {
+  white-space: pre-wrap;
+  background: var(--ds);
+  padding: 12px;
+  color: var(--di);
+  max-height: 16em;
+  overflow: auto;
+}
+.dd-job button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dd-history .dd-note {
+  margin-bottom: 0;
+}
+.dd-work .dd-body {
+  height: 118px;
+}
+button.dw-alert {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1200;
+  max-width: calc(100vw - 48px);
+  border: 1px solid #95c0ac;
+  background: #244f48;
+  color: white;
+  border-radius: 14px;
+  padding: 14px 19px;
+  font:
+    600 15px/1.5 'Microsoft YaHei',
+    sans-serif;
+  box-shadow: 0 6px 28px #152b3140;
+}
+.dw-alert svg {
+  height: 20px;
+  width: 20px;
+  flex: none;
+}
+@media (max-width: 700px) {
+  .dd-schedule {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .dd-schedule label,
+  .dd-when label {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .dw-dist .dd-schedule input[type='datetime-local'],
+  .dw-dist .dd-when input[type='datetime-local'] {
+    width: 190px;
+    min-height: 32px;
+    font-size: 13px;
+  }
+  .dw-dist .dd-schedule button {
+    padding: 4px 9px;
+  }
+  .dd-bottom .dd-primary {
+    padding: 9px 10px;
+  }
+  .dd-tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  dialog.dw-dist[open] {
+    overflow: auto;
+  }
+  .dd-scroll {
+    flex: none;
+    overflow: visible;
+  }
+}

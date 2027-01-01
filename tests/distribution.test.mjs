@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync } from 'node:fs'
 import { adapt, ids, renderCopy, mediaIssue } from '../src/dispatch.ts'
 import { service } from '../bridge/server.mjs'
 import { queue } from '../bridge/queue.mjs'
-import { Pause } from '../bridge/browser.mjs'
+import { calendar, due, reminderTime } from '../src/reminders.ts'
+import { writeFileSync, readFileSync } from 'node:fs'
 
 function tmp() {
   mkdirSync('.tmp', { recursive: true })
@@ -23,36 +24,78 @@ test('四版保留正文、剥离末尾标签、X 保留第一行', () => {
   assert.ok(mediaIssue('dy', ['video/mp4', 'image/png']))
   assert.equal(mediaIssue('dy', ['video/mp4']), '')
 })
-test('队列拒绝任意路径、公开发布指令和缺素材任务，登录后仅手动恢复，重启不重发', async () => {
+test('四平台均可预存纯文字，时间到了只提醒，重启、完成和取消均不会驱动浏览器', async () => {
   const dir = tmp()
-  let count = 0
-  const mock = {
-    async visit() {
-      if (++count === 1) throw new Pause('login', '请登录')
+  const calls = []
+  const driver = {
+    async visit(...args) {
+      calls.push(args)
     },
   }
-  const q = queue(dir, mock)
-  const item = { platform: 'x', body: '正文', title: '', tags: '', files: [] }
-  for (const patch of [{ platform: 'dy' }, { platform: 'fake' }, { files: ['../../secret.png'] }]) {
-    await assert.rejects(
-      q.action({ op: 'enqueue', items: [item, { ...item, platform: 'zh', title: '标题', ...patch }] }),
-    )
+  const q = queue(dir, driver)
+  const remindAt = Date.now() + 600000
+  const items = ids.map((platform) => ({
+    platform,
+    body: '不外发的素材',
+    tags: '#测试',
+    title: '标题',
+    files: [],
+    remindAt,
+  }))
+  for (const op of ['publish', 'retry', 'enqueue', 'focus', 'fill', 'schedule'])
+    await assert.rejects(q.action({ op, items }))
+  for (const patch of [
+    { files: ['../../bad.jpg'] },
+    { remindAt: '2030' },
+    { remindAt: 0 },
+    { platform: 'unknown' },
+  ]) {
+    await assert.rejects(q.action({ op: 'saveDrafts', items: [items[0], { ...items[1], ...patch }] }))
   }
-  assert.equal(q.status().jobs.length, 0)
-  const {
-    jobs: [{ id }],
-  } = await q.action({ op: 'enqueue', items: [item] })
-  await new Promise(setImmediate)
-  assert.equal(q.status().jobs[0].state, 'login')
-  await assert.rejects(q.action({ op: 'publish', id }))
-  await q.action({ op: 'retry', id })
-  await new Promise(setImmediate)
-  assert.equal(q.status().jobs[0].state, 'ready')
-  await assert.rejects(q.action({ op: 'retry', id }))
-  assert.equal(queue(dir, mock).status().jobs[0].state, 'error')
+  assert.deepEqual(q.status().drafts, [])
+  const { drafts } = await q.action({ op: 'saveDrafts', items })
+  assert.equal(drafts.length, 4)
+  const d = drafts[0],
+    id = d.id
+  assert.equal(due(d, remindAt - 1), false)
+  assert.equal(due(d, remindAt), true)
+  assert.equal(due(d, remindAt + 1), true)
+  assert.throws(() => reminderTime(remindAt, remindAt))
+  assert.match(calendar(d), /BEGIN:VALARM/)
+  assert.doesNotMatch(calendar(d), /不外发|测试|标题/)
+  await q.action({ op: 'reschedule', id, remindAt: null })
+  assert.equal(q.status().drafts[0].remindAt, null)
+  assert.equal((await q.action({ op: 'read', id })).draft.body, '不外发的素材')
+  await q.action({ op: 'reschedule', id, remindAt })
   await q.action({ op: 'done', id })
-  assert.equal(queue(dir, mock).status().jobs[0].state, 'done')
-  assert.equal(count, 2)
+  assert.equal(q.status().drafts[0].done, true)
+  const next = queue(dir, driver)
+  await next.action({ op: 'reopen', id })
+  assert.equal(next.status().drafts[0].remindAt, null)
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, [])
+})
+test('旧任务作为静态草稿读取，保留旧文件，不恢复自动化', async () => {
+  const dir = tmp()
+  const old = JSON.stringify(
+    ['queued', 'running', 'ready', 'login', 'verify', 'error', 'done'].map((state, i) => ({
+      state,
+      id: String(i),
+      platform: 'x',
+      body: '原稿',
+      tags: '',
+      title: '',
+      files: [],
+    })),
+  )
+  writeFileSync(dir + '/queue.json', old)
+  const q = queue(dir, {})
+  assert.equal(q.status().drafts.filter((d) => d.done).length, 1)
+  assert.ok(q.status().drafts.every((d) => d.legacy && !d.remindAt))
+  await assert.rejects(q.action({ op: 'retry', id: '0' }))
+  await q.action({ op: 'done', id: '0' })
+  assert.equal(readFileSync(dir + '/queue.json', 'utf8'), old)
+  assert.equal(queue(dir, {}).status().drafts.length, 7)
 })
 test('桥只接受可信来源，网页配对码单次有效，可撤销', async () => {
   const s = service(tmp())
